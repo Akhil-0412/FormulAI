@@ -63,7 +63,7 @@ function Chart({ rows, a, b }: { rows: BacktestRound[]; a: string; b: string }) 
 
 export default function ComparePage() {
     const { data: latest } = useLatest();
-    const { data, loading, error } = useBacktest(2026);
+    const { data, loading, error } = useBacktest(latest?.season ?? 0);
     const rows = useMemo(() => (data ?? []).filter((r) => r.correct >= 0 && r.actual.length > 0), [data]);
     const [a, setA] = useState("max_verstappen");
     const [b, setB] = useState("antonelli");
@@ -137,7 +137,7 @@ export default function ComparePage() {
                         {renderColumn({ id: b, s: sb })}
                     </div>
                     <section className="card p-5" aria-labelledby="trace">
-                        <h2 id="trace" className="h-section mb-3">Podium chance by round, 2026</h2>
+                        <h2 id="trace" className="h-section mb-3">Podium chance by round{latest ? `, ${latest.season}` : ""}</h2>
                         <Chart rows={rows} a={a} b={b} />
                     </section>
                 </>

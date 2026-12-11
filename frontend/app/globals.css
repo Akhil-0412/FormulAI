@@ -364,3 +364,26 @@ body {
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* ── Champions moment (SeasonReview) ─────────────────────── */
+@keyframes flag-wipe {
+  from { transform: translateX(0); }
+  to   { transform: translateX(101%); }
+}
+@keyframes name-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.champ-name { position: relative; display: inline-block; overflow: hidden; }
+.champ-name > .champ-text { animation: name-in 0.01s linear 0.35s both; }
+.champ-flag {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    conic-gradient(#f5f1e8 25%, #0b0b0c 0 50%, #f5f1e8 0 75%, #0b0b0c 0) 0 0 / 0.5em 0.5em;
+  animation: flag-wipe 0.9s cubic-bezier(0.7, 0, 0.2, 1) 0.3s both;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .champ-flag { display: none; }
+  .champ-name > .champ-text { animation: none; }
+}

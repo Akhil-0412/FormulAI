@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLatest } from "../lib/useLatest";
+import { useSeason } from "../lib/useSeason";
 import { resolveDriver, prettyName } from "../constants/drivers";
 import DriverAvatar from "./ui/DriverAvatar";
 import { Placeholder } from "./ui/Primitives";
@@ -16,6 +17,7 @@ const REGIME: Record<string, string> = {
 /** Next-race forecast: the one thing the site exists to say. */
 export default function ForecastHero() {
     const { data, loading, error } = useLatest();
+    const { season, races } = useSeason();
     const [now] = useState(() => Date.now());
 
     if (loading) {
@@ -28,6 +30,26 @@ export default function ForecastHero() {
                 <p className="text-[14px] text-fg-muted max-w-prose">
                     The forecast file could not be loaded. Reload the page; if it keeps
                     failing, the data pipeline has not published this round yet.
+                </p>
+            </section>
+        );
+    }
+
+    /* The newest published forecast belongs to an earlier season: show a
+       pending state for the current one instead of the stale race. */
+    if (season && data.season < season) {
+        const r1 = races[0];
+        const when = r1 && new Date(`${r1.date}T${r1.time || "00:00:00Z"}`).toLocaleDateString("en-GB", {
+            timeZone: "UTC", day: "numeric", month: "long", year: "numeric",
+        });
+        return (
+            <section aria-labelledby="forecast-title" className="card p-6" role="status">
+                <div className="kerb mb-4" aria-hidden />
+                <p className="label-xs mb-3">{season} season{r1 ? ` · Round 1, ${when}` : ""}</p>
+                <h1 id="forecast-title" className="h-display">{r1 ? r1.raceName : `${season} forecast`}</h1>
+                <p className="mt-4 text-[14px] text-fg-muted max-w-[56ch]">
+                    Forecast pending. The first {season} podium forecast is published once the
+                    model has the grid data for the opening round.
                 </p>
             </section>
         );

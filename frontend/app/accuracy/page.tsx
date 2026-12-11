@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useBacktest, BacktestRound } from "../lib/useLatest";
 import { driverCode, resolveDriver } from "../constants/drivers";
+import { useSeason } from "../lib/useSeason";
 import { EmptyState, Placeholder } from "../components/ui/Primitives";
 
-const YEARS = [2026, 2025, 2024];
 
 function Pick({ id, hit, exact }: { id: string; hit: boolean; exact: boolean }) {
     return (
@@ -31,7 +31,19 @@ function summarise(rows: BacktestRound[]) {
 }
 
 export default function AccuracyPage() {
-    const [year, setYear] = useState(2026);
+    const { season } = useSeason();
+    const [picked, setYear] = useState<number | null>(null);
+    const [years, setYears] = useState<number[]>([]);
+    // Tabs come from the data: probe every year from 2024 to the current season, keep what exists.
+    useEffect(() => {
+        if (!season) return;
+        const all = Array.from({ length: season - 2024 + 1 }, (_, i) => season - i);
+        Promise.all(all.map((y) =>
+            fetch(`/data/rolling_backtest_${y}.json`, { method: "HEAD" }).then((r) => (r.ok ? y : null)).catch(() => null)
+        )).then((r) => setYears(r.filter((y): y is number => y !== null)));
+    }, [season]);
+    const YEARS = years;
+    const year = picked ?? years[0] ?? season ?? 0;
     const { data, loading, error } = useBacktest(year);
     // Skip rounds the pipeline has not scored yet (sentinel values < 0).
     const rows = useMemo(() => (data ?? []).filter((r) => r.correct >= 0 && r.actual.length > 0), [data]);

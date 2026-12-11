@@ -23,7 +23,7 @@ const mono = Geist_Mono({
 export const metadata: Metadata = {
   title: "FormulAI — F1 podium forecasts, scored in public",
   description:
-    "Calibrated podium probabilities for every 2026 Formula 1 race, with the full prediction-versus-result record.",
+    "Calibrated podium probabilities for every Formula 1 race, with the full prediction-versus-result record.",
 };
 
 export default function RootLayout({

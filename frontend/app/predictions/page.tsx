@@ -19,9 +19,9 @@ import {
     fetchSeasonSchedule,
     ScheduleEntry,
 } from "../lib/circuits";
+import { useSeason } from "../lib/useSeason";
 import { CONSTRUCTOR_NAME } from "../lib/season";
 
-const SEASON = 2026;
 
 /* ═══════════════════════════════════════════════════════════════════════
    TYPES
@@ -150,9 +150,15 @@ const CATEGORY_ICONS: Record<string, string> = {
    ═══════════════════════════════════════════════════════════════════════ */
 
 /** Backtests that exist for years before the live season, oldest first. */
-const PRIOR_SEASONS = [2024, 2025];
 
 export default function PredictionsPage() {
+    const { season: liveSeason } = useSeason();
+    const SEASON = liveSeason ?? 0;
+    // Prior backtests: every year from 2024 up to the one before the live season.
+    const PRIOR_SEASONS = useMemo(
+        () => Array.from({ length: Math.max(SEASON - 2024, 0) }, (_, i) => 2024 + i),
+        [SEASON]
+    );
     const [backtestData, setBacktestData] = useState<BacktestRace[]>([]);
     // Prior seasons are read-only history for the log tree — nothing else
     // on the page (the map, the pipeline, "next race") reasons about them,
@@ -175,11 +181,12 @@ export default function PredictionsPage() {
     const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
 
     useEffect(() => {
-        fetch("/data/rolling_backtest_2026.json")
+        if (!SEASON) return;
+        fetch(`/data/rolling_backtest_${SEASON}.json`)
             .then(res => res.json())
             .then(data => setBacktestData(data))
             .catch(err => console.error("Backtest load failed:", err));
-    }, []);
+    }, [SEASON]);
 
     /* Prior seasons' backtests are static, already-settled snapshots — no
        "future" round to gate on, so anything with a real 3-driver podium
@@ -215,13 +222,14 @@ export default function PredictionsPage() {
                 results.filter((s): s is LogSeason => s !== null && s.rounds.length > 0)
             )
         );
-    }, []);
+    }, [PRIOR_SEASONS]);
 
     useEffect(() => {
+        if (!SEASON) return;
         fetchSeasonSchedule(SEASON)
             .then(setSchedule)
             .catch(err => console.error("Season schedule load failed:", err));
-    }, []);
+    }, [SEASON]);
 
     /**
      * Season map markers.
@@ -364,12 +372,12 @@ export default function PredictionsPage() {
         <div className="w-full">
             <div className="flex flex-col gap-10 max-w-[1500px] mx-auto pb-20 px-4">
                 {/* ═════════════════════════════════════════════════════════
-                   2026 RACE DAY PREDICTION
+                   RACE DAY PREDICTION
                    ═════════════════════════════════════════════════════════ */}
                 <section className="flex flex-col gap-6 pt-10">
                     {(() => {
                         const nextRace = backtestData.find(r => r.is_future);
-                        const raceLabel = nextRace ? nextRace.race_name : "2026 Race Prediction";
+                        const raceLabel = nextRace ? nextRace.race_name : `${SEASON} Race Prediction`;
                         return (
                             /* Race identity on the left, the season map on
                                the right — the map answers the other half of
@@ -386,7 +394,7 @@ export default function PredictionsPage() {
                                             {raceLabel} — Prediction
                                         </h2>
                                         <p className="label-xs mt-1.5">
-                                            {nextRace ? `Round ${nextRace.round} · 2026 Season` : "2026 Formula 1 Season"}
+                                            {nextRace ? `Round ${nextRace.round} · ${SEASON} Season` : `${SEASON} Formula 1 Season`}
                                         </p>
                                     </div>
                                     <button
@@ -662,15 +670,15 @@ export default function PredictionsPage() {
             </section>
 
             {/* ═════════════════════════════════════════════════════════════
-               MODEL VALIDATION — 2026 Backtest
+               MODEL VALIDATION — current-season backtest
                ═════════════════════════════════════════════════════════════ */}
             <section className="flex flex-col gap-6 pt-8 border-t border-white/10">
                 <div className="flex items-center gap-3">
                     <TrendingUp className="w-6 h-6 text-emerald-400" />
-                    <h2 className="text-2xl font-bold text-white">Model Validation — 2026 Season (Unseen Data)</h2>
+                    <h2 className="text-2xl font-bold text-white">Model Validation — {SEASON} Season (Unseen Data)</h2>
                 </div>
                 <p className="text-f1-muted text-sm -mt-4">
-                    Trained on 2018–2025 · Rolling retrain after each race · Predicting the 2026 season the model has never seen
+                    Trained on 2018–{SEASON - 1} · Rolling retrain after each race · Predicting the {SEASON} season the model has never seen
                 </p>
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

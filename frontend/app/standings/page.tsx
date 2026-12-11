@@ -1,5 +1,6 @@
 "use client";
 
+import { useSeason } from "../lib/useSeason";
 import { useEffect, useMemo, useState } from "react";
 import DriverAvatar from "../components/ui/DriverAvatar";
 import { resolveDriver, prettyName, TEAM_LOGOS } from "../constants/drivers";
@@ -28,18 +29,20 @@ import { SectionHeading, Placeholder, EmptyState } from "../components/ui/Primit
 export default function StandingsPage() {
     const [seasonRounds, setSeasonRounds] = useState<RoundResult[]>([]);
     const [loading, setLoading] = useState(true);
+    const { season } = useSeason();
 
     useEffect(() => {
+        if (!season) return;
         (async () => {
             try {
-                setSeasonRounds(await fetchSeasonResults(2026));
+                setSeasonRounds(await fetchSeasonResults(season));
             } catch (err) {
                 console.error("Failed to fetch season results:", err);
             } finally {
                 setLoading(false);
             }
         })();
-    }, []);
+    }, [season]);
 
     const driverStandings = useMemo(
         () => computeStandings(seasonRounds),
@@ -62,7 +65,7 @@ export default function StandingsPage() {
                         {lastRound.circuitName ? ` · ${lastRound.circuitName}` : ""}
                     </p>
                 ) : (
-                    <p className="label-xs">2026 season</p>
+                    <p className="label-xs">{season ?? ""} season</p>
                 )}
             </div>
 

@@ -51,7 +51,7 @@ function ApiNote({ msg }: { msg: string }) {
     );
 }
 
-function MonteCarlo({ round }: { round: number }) {
+function MonteCarlo({ season, round }: { season: number; round: number }) {
     const [n, setN] = useState(10000);
     const [state, setState] = useState<{ data?: MC; err?: string; busy: boolean }>({ busy: true });
     const [tick, setTick] = useState(0);
@@ -61,11 +61,11 @@ function MonteCarlo({ round }: { round: number }) {
         const ctl = new AbortController();
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setState({ busy: true });
-        getJson<MC>(`${API_URL}/api/v1/predict/2026/${round}/monte-carlo?n_simulations=${n}`, { signal: ctl.signal })
+        getJson<MC>(`${API_URL}/api/v1/predict/${season}/${round}/monte-carlo?n_simulations=${n}`, { signal: ctl.signal })
             .then((data) => live && setState({ data, busy: false }))
             .catch((e: Error) => live && setState({ err: e.message, busy: false }));
         return () => { live = false; ctl.abort(); };
-    }, [round, n, tick]);
+    }, [season, round, n, tick]);
 
     return (
         <section aria-labelledby="mc" className="mb-10">
@@ -117,7 +117,7 @@ function MonteCarlo({ round }: { round: number }) {
     );
 }
 
-function WhatIf({ round }: { round: number }) {
+function WhatIf({ season, round }: { season: number; round: number }) {
     const [sc, setSc] = useState(1);
     const [rain, setRain] = useState("");
     const [state, setState] = useState<{ data?: Sim; err?: string; busy: boolean }>({ busy: false });
@@ -125,7 +125,7 @@ function WhatIf({ round }: { round: number }) {
     const run = async () => {
         setState({ busy: true });
         try {
-            const data = await getJson<Sim>(`${API_URL}/api/v1/predict/2026/${round}/simulate`, {
+            const data = await getJson<Sim>(`${API_URL}/api/v1/predict/${season}/${round}/simulate`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ sc_prob_multiplier: sc, rain_onset_lap: rain ? Number(rain) : null, n_runs: 1000 }),
@@ -195,8 +195,8 @@ export default function SimulatorPage() {
             {error && <div className="card p-6"><EmptyState message="The next round is unknown because the forecast file did not load." /></div>}
             {data && (
                 <>
-                    <MonteCarlo round={data.race.round} />
-                    <WhatIf round={data.race.round} />
+                    <MonteCarlo season={data.season} round={data.race.round} />
+                    <WhatIf season={data.season} round={data.race.round} />
                 </>
             )}
         </div>

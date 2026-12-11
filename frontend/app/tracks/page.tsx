@@ -8,18 +8,20 @@ import {
     fetchSeasonSchedule,
     ScheduleEntry,
 } from "../lib/circuits";
+import { useSeason } from "../lib/useSeason";
 import { Placeholder } from "../components/ui/Primitives";
 
-const SEASON = 2026;
 
 export default function TracksPage() {
     const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
     const [loading, setLoading] = useState(true);
+    const { season } = useSeason();
 
     useEffect(() => {
+        if (!season) return;
         (async () => {
             try {
-                setSchedule(await fetchSeasonSchedule(SEASON));
+                setSchedule(await fetchSeasonSchedule(season));
             } catch (err) {
                 console.error("Failed to fetch season schedule:", err);
             } finally {
@@ -84,7 +86,7 @@ export default function TracksPage() {
             <div className="mb-6">
                 <h1 className="h-display text-fg mb-2">Circuits</h1>
                 <p className="label-xs">
-                    {SEASON} calendar — pick a marker to open that circuit's
+                    {season ?? ""} calendar — pick a marker to open that circuit's
                     layout
                 </p>
             </div>
@@ -92,7 +94,7 @@ export default function TracksPage() {
             {loading && schedule.length === 0 ? (
                 <div className="card p-6"><Placeholder lines={5} /></div>
             ) : (
-                <TracksExplorer tracks={tracks} season={SEASON} />
+                <TracksExplorer tracks={tracks} season={season ?? 0} />
             )}
         </div>
     );

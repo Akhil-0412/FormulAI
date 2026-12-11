@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSeason } from "../lib/useSeason";
 import { API_URL, useBacktest, useLatest } from "../lib/useLatest";
 
 type Api = "checking" | "up" | "down";
@@ -8,6 +9,7 @@ type Api = "checking" | "up" | "down";
 /** Which round the data runs through, and whether the live API answers. */
 export default function Freshness() {
     const { data, error } = useLatest();
+    const { season, races } = useSeason();
     const [api, setApi] = useState<Api>("checking");
 
     useEffect(() => {
@@ -23,28 +25,16 @@ export default function Freshness() {
         };
     }, []);
 
-    const { data: bt } = useBacktest(data?.season ?? 2026);
-    const [over, setOver] = useState(false);
+    const { data: bt } = useBacktest(season ?? 0);
 
     /* Season is complete when the schedule has no race date still ahead. */
-    useEffect(() => {
-        const season = data?.season;
-        if (!season) return;
-        fetch(`https://api.jolpi.ca/ergast/f1/${season}.json`)
-            .then((r) => r.json())
-            .then((j) => {
-                const races = j?.MRData?.RaceTable?.Races ?? [];
-                setOver(
-                    races.length > 0 &&
-                        !races.some((x: { date: string; time?: string }) =>
-                            new Date(`${x.date}T${x.time || "00:00:00Z"}`).getTime() > Date.now())
-                );
-            })
-            .catch(() => {});
-    }, [data?.season]);
+    const over =
+        races.length > 0 &&
+        !races.some((x) => new Date(`${x.date}T${x.time || "00:00:00Z"}`).getTime() > Date.now());
+    const current = data?.season === season;
 
     /* Newest round covered by either file. */
-    const fromPrediction = Number(data?.data_through?.split("_")[1]) || 0;
+    const fromPrediction = current ? Number(data?.data_through?.split("_")[1]) || 0 : 0;
     const fromBacktest = bt?.length ? Math.max(...bt.map((r) => r.round)) : 0;
     const through = Math.max(fromPrediction, fromBacktest) || undefined;
     const dot =
@@ -58,7 +48,7 @@ export default function Freshness() {
                 {error
                     ? "Forecast data unavailable"
                     : through && over
-                        ? `${data?.season} season complete · data through R${through} · model v${data?.model_version}`
+                        ? `${season} season complete · data through R${through} · model v${data?.model_version}`
                     : through
                         ? `Data through round ${through} · model v${data?.model_version}`
                         : "Loading data"}

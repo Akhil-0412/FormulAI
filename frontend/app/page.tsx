@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 
+import { useSeason } from "./lib/useSeason";
 import ForecastHero from "./components/ForecastHero";
 import SeasonReview from "./components/SeasonReview";
 import RaceFilmstrip, { RaceCard } from "./components/RaceFilmstrip";
@@ -66,40 +67,28 @@ function toCard(r: any, round: number): RaceCard {
 }
 
 export default function Home() {
-  const [races, setRaces] = useState<any[]>([]);
-  const [nextIdx, setNextIdx] = useState<number>(-1);
+  const { season, races, loading } = useSeason();
   const [evaluation, setEvaluation] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
   const [nextSeasonR1, setNextSeasonR1] = useState<string | null>(null);
   const [prevWinner, setPrevWinner] = useState<string | null>(null);
   const [seasonRounds, setSeasonRounds] = useState<RoundResult[]>([]);
   const [resultsLoading, setResultsLoading] = useState(true);
   const [standingsExpanded, setStandingsExpanded] = useState(false);
 
+  /* First round still ahead; after the last race, stay on the final one. */
+  const nextIdx = useMemo(() => {
+    if (!races.length) return -1;
+    const idx = races.findIndex(
+      (r: any) => new Date(`${r.date}T${r.time || "00:00:00Z"}`).getTime() > Date.now()
+    );
+    return idx < 0 ? races.length - 1 : idx;
+  }, [races]);
+
   useEffect(() => {
+    if (!season) return;
     (async () => {
       try {
-        const res = await fetch("https://api.jolpi.ca/ergast/f1/2026.json");
-        const data = await res.json();
-        const list = data.MRData.RaceTable.Races ?? [];
-        setRaces(list);
-
-        const now = Date.now();
-        let idx = list.findIndex(
-          (r: any) => new Date(`${r.date}T${r.time || "00:00:00Z"}`).getTime() > now
-        );
-        if (idx < 0) idx = Math.max(list.length - 1, 0);
-        setNextIdx(idx);
-      } catch (err) {
-        console.error("Failed to fetch F1 schedule:", err);
-      } finally {
-        setLoading(false);
-      }
-    })();
-
-    (async () => {
-      try {
-        setSeasonRounds(await fetchSeasonResults(2026));
+        setSeasonRounds(await fetchSeasonResults(season));
       } catch (err) {
         console.error("Failed to fetch season results:", err);
       } finally {
@@ -115,7 +104,7 @@ export default function Home() {
         console.error("Failed to fetch evaluation:", err);
       }
     })();
-  }, []);
+  }, [season]);
 
   /* Off-season: schedule loaded and no race date still ahead. */
   const offSeason = !loading && races.length > 0 && !races.some(
@@ -125,14 +114,14 @@ export default function Home() {
   /* If the next calendar is already published, show its opening date. */
   useEffect(() => {
     if (!offSeason) return;
-    fetch("https://api.jolpi.ca/ergast/f1/2027.json")
+    fetch(`https://api.jolpi.ca/ergast/f1/${(season ?? 0) + 1}.json`)
       .then((r) => r.json())
       .then((d) => {
         const first = d?.MRData?.RaceTable?.Races?.[0];
         if (first?.date) setNextSeasonR1(first.date);
       })
       .catch(() => {});
-  }, [offSeason]);
+  }, [offSeason, season]);
 
   const nextRace: RaceCard = useMemo(() => {
     if (nextIdx < 0 || !races[nextIdx]) {
@@ -157,7 +146,7 @@ export default function Home() {
     (async () => {
       try {
         const res = await fetch(
-          `https://api.jolpi.ca/ergast/f1/2026/${round}/results.json?limit=1`
+          `https://api.jolpi.ca/ergast/f1/${season}/${round}/results.json?limit=1`
         );
         const data = await res.json();
         const winner =
@@ -167,7 +156,7 @@ export default function Home() {
         /* Left flank falls back to "Result pending". */
       }
     })();
-  }, [nextIdx, races]);
+  }, [nextIdx, races, season]);
 
   const prevRace = nextIdx > 0
     ? { ...toCard(races[nextIdx - 1], Number(races[nextIdx - 1].round)), result: prevWinner ?? undefined }
@@ -231,9 +220,9 @@ export default function Home() {
 
   return (
     <div className="max-w-[1400px] mx-auto pb-10">
-      {offSeason ? (
+      {offSeason && season ? (
         <SeasonReview
-          year={2026}
+          year={season}
           driverChampion={standings[0] ?? null}
           constructorChampion={constructors[0] ?? null}
         />
@@ -247,8 +236,8 @@ export default function Home() {
           <p className="text-[15px]">
             Season complete.{" "}
             {nextSeasonR1
-              ? `The 2027 season opens on ${new Date(nextSeasonR1).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}.`
-              : "2027 forecasts begin when the calendar is published."}
+              ? `The ${(season ?? 0) + 1} season opens on ${new Date(nextSeasonR1).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}.`
+              : `${(season ?? 0) + 1} forecasts begin when the calendar is published.`}
           </p>
         </section>
       ) : (
