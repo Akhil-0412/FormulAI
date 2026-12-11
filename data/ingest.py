@@ -360,14 +360,17 @@ def _safe_float(val: Any) -> float | None:
         return None
 
 
-def backfill_seasons(start: int = 2018, end: int = 2025) -> None:
+def backfill_seasons(start: int = 2018, end: int | None = None) -> None:
     """Backfill historical data for multiple seasons.
     
     Args:
         start: Start year (inclusive)
-        end: End year (inclusive)
+        end: End year (inclusive); default the current season
     """
+    from data.season import current_season
+
     client = JolpicaClient()
+    end = end or current_season(client)
     logger.info("Starting backfill for seasons %d to %d...", start, end)
     
     total_races = 0

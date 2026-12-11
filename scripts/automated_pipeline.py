@@ -15,18 +15,19 @@ import json
 import logging
 import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+from data.season import current_season  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
 logger = logging.getLogger(__name__)
 
 
 def main() -> int:
-    year = datetime.now(timezone.utc).year
+    year = current_season()  # newest season still in play, from the Jolpica calendar
     logger.info("Backtesting %d, retraining and forecasting the next race...", year)
     try:
         subprocess.run(

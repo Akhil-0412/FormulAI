@@ -245,3 +245,17 @@ class JolpicaClient:
         path = f"/{year}/constructors.json"
         data = self._get(path, params={"limit": "50"})
         return data.get("ConstructorTable", {}).get("Constructors", [])
+
+    def get_season_entries(self, year: int) -> list[tuple[str, str]]:
+        """(driver_id, constructor_id) pairs for a season, first constructor per driver.
+
+        Works before the first race, when there are no results or standings
+        yet: one constructors call plus one drivers call per constructor.
+        """
+        pairs: dict[str, str] = {}
+        for c in self.get_constructors(year):
+            cid = c["constructorId"]
+            data = self._get(f"/{year}/constructors/{cid}/drivers.json", params={"limit": "50"})
+            for d in data.get("DriverTable", {}).get("Drivers", []):
+                pairs.setdefault(d["driverId"], cid)
+        return list(pairs.items())

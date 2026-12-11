@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from data.db import get_connection, init_db
 from data.ingest import IncompleteSeasonError, ingest_season
 from data.jolpica_client import JolpicaClient, RateLimitExhausted
+from data.season import current_season
 
 logging.basicConfig(
     level=logging.INFO,
@@ -26,6 +27,12 @@ logger = logging.getLogger(__name__)
 # hits Jolpica's rate limit (it allows a few hundred calls per hour, a full
 # 2014→now ingest needs ~1,200) resumes where it stopped on the next run
 # instead of starting over or mistaking a half-ingested season for done.
+
+def _can_skip(year: int, season: int, logged: bool) -> bool:
+    """Past seasons already ingested are skipped, except the one just ended:
+    its final round may have been ingested after the season was logged."""
+    return logged and year < season - 1
+
 
 def _ensure_ingest_log(current_year: int) -> None:
     with get_connection() as conn:
@@ -42,7 +49,7 @@ def _ensure_ingest_log(current_year: int) -> None:
                 """INSERT OR IGNORE INTO ingest_log (year, completed_at)
                    SELECT DISTINCT r.year, 'adopted' FROM races r
                    JOIN results res ON res.race_id = r.race_id WHERE r.year < ?""",
-                (current_year,),
+                (current_year - 1,),
             )
 
 
@@ -62,8 +69,8 @@ def _log_season(year: int) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ingest historical and current F1 data")
     parser.add_argument("--start-year", type=int, default=2018, help="First season to ingest")
-    parser.add_argument("--end-year", type=int, help="Last season to ingest (if not using --latest)")
-    parser.add_argument("--latest", action="store_true", help="Ingest up to the current calendar year")
+    parser.add_argument("--end-year", type=int, help="Last season to ingest (default: the current season)")
+    parser.add_argument("--latest", action="store_true", help="Ingest up to the current season (the default end year)")
     parser.add_argument("--year", type=int, help="Single year to ingest (overrides start/end)")
     parser.add_argument("--incremental", action="store_true",
                         help="Skip past seasons already fully ingested; always refresh the current one")
@@ -72,24 +79,21 @@ def main() -> int:
     args = parser.parse_args()
 
     client = JolpicaClient()
-    current_year = datetime.now().year
+    current_year = current_season(client)  # from the Jolpica calendar, not the clock
+    logger.info("Current season: %d", current_year)
 
     if args.year:
         start, end = args.year, args.year
     else:
         start_year = args.start_year
-        if args.latest:
-            end_year = current_year
-        else:
-            end_year = args.end_year if args.end_year else 2024
-        start, end = start_year, end_year
+        start, end = start_year, args.end_year or current_year
 
     init_db()
     _ensure_ingest_log(current_year)
     total = 0
     unfinished: list[int] = []
     for year in range(start, end + 1):
-        if args.incremental and year < current_year and _season_logged(year):
+        if args.incremental and _can_skip(year, current_year, _season_logged(year)):
             logger.info("=== %d already ingested, skipping (incremental) ===", year)
             continue
         logger.info("=== Ingesting %d ===", year)

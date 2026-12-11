@@ -123,6 +123,22 @@ so a race can only see races strictly before it (`tests/test_fast_features.py`).
 uv run pytest tests/ -v
 ```
 
+## Runbook: season rollover (no code edits needed)
+
+**Automatic.** Every run derives the current season from the Jolpica calendar (`data/season.py`): this year's until its last round is 3+ days past, then next year's once that calendar is published. Until then, runs are green no-ops ("No upcoming race" exits 0).
+
+- Ingest, `automated_pipeline.py` and `check_baseline.py` switch to the new season together. The previous season is still refreshed for one more season, so its final round is not lost.
+- The model retrains every run on all completed seasons (from `train_start_year`), so the finished season is in the training data from the first run after rollover.
+- `rolling_backtest_<year>.json` for the new year is created on the first run; before round 1 it holds only the forecast.
+- Round 1 is forecast pre-qualifying from last season's form plus the new entry list (`/<year>/constructors/<id>/drivers.json`). If that list is missing or has fewer than 10 drivers, it falls back to the last race's grid. Rookies and new constructors get the field's median form; movers keep their own history on the new team's car.
+
+**Check in the first week of the new season.**
+1. The Actions log shows `Current season: <new year>` and the run is green.
+2. `frontend/public/data/latest_prediction.json` has `"season": <new year>` and round 1 with `regime: pre-qualifying`.
+3. The predicted field matches the real grid (new drivers present, departed drivers absent). If the entry list was not yet published, rerun once it is.
+4. After round 1: `rolling_backtest_<year>.json` gains a scored entry and the next forecast is round 2. Review the retired-year file, which should be complete.
+5. Not automatic: regulation-reset years (`REG_RESET_YEARS` in `features/fast_features.py`), team rebrands (`TEAM_LINEAGE`), new circuits (`config/circuits.json`, for weather), and the hardcoded 2026 text in `dashboard/` and `api/chatbot/tools.py`.
+
 ## Automation (Cron Scheduling)
 
 The GitHub Actions workflow (`.github/workflows/f1_pipeline.yml`) does this every 6 hours. Equivalent cron:

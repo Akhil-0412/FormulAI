@@ -35,7 +35,7 @@ _REQUEST_INTERVAL = 0.2
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start-year", type=int, default=2014)
-    parser.add_argument("--end-year", type=int, default=2026)
+    parser.add_argument("--end-year", type=int, default=9999, help="Last season (default: all)")
     parser.add_argument("--overwrite", action="store_true",
                         help="Refetch races that already have a weather row")
     args = parser.parse_args()

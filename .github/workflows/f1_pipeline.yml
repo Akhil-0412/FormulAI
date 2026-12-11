@@ -54,7 +54,7 @@ jobs:
         run: uv run python scripts/ingest_historical.py --start-year 2014 --latest --incremental
 
       - name: Ingest Race Weather
-        run: uv run python scripts/ingest_weather.py --start-year 2014 --end-year "$(date +%Y)"
+        run: uv run python scripts/ingest_weather.py --start-year 2014
 
       - name: Run Automated Pipeline
         run: uv run python scripts/automated_pipeline.py

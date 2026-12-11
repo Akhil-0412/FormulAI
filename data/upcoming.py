@@ -66,6 +66,21 @@ def _latest_field(year: int) -> pd.DataFrame:
     return df.drop_duplicates("driver_id")
 
 
+_MIN_FIELD = 10  # a shorter list is a partial announcement, not a grid
+
+
+def _preseason_field(client: JolpicaClient, year: int) -> pd.DataFrame | None:
+    """The season's announced driver/constructor pairs, if Jolpica has a full list."""
+    try:
+        pairs = client.get_season_entries(year)
+    except Exception as exc:
+        logger.info("No %d entry list yet (%s)", year, exc)
+        return None
+    if len(pairs) < _MIN_FIELD:
+        return None
+    return pd.DataFrame(pairs, columns=["driver_id", "constructor_id"])
+
+
 def find_upcoming_race(year: int, client: JolpicaClient | None = None) -> UpcomingRace | None:
     """The first scheduled round of `year` whose results aren't in the DB."""
     own_client = client is None
@@ -114,7 +129,11 @@ def find_upcoming_race(year: int, client: JolpicaClient | None = None) -> Upcomi
         if quali is not None:
             entries = quali[["driver_id", "constructor_id"]].copy()
         else:
-            entries = _latest_field(year)
+            # Before the season's first race the grid may have changed: prefer
+            # the new entry list, else the last race anyone raced.
+            entries = _preseason_field(client, year) if not done else None
+            if entries is None:
+                entries = _latest_field(year)
         entries = entries.assign(race_id=race_id, circuit_id=circuit_id, grid=float("nan"))
 
         return UpcomingRace(
