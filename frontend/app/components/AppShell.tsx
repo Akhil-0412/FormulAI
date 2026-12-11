@@ -15,12 +15,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return (
         <ScrollContainerProvider containerRef={mainRef}>
             <main
+                id="main"
                 ref={mainRef}
-                className="h-full overflow-y-auto overflow-x-hidden p-3 lg:p-5"
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 lg:p-8"
             >
                 {children}
-                {/* Clearance so the dock never covers the last row. */}
-                <div className="h-20" aria-hidden />
+                <div className="h-10" aria-hidden />
             </main>
         </ScrollContainerProvider>
     );

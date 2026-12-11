@@ -1,22 +1,29 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Big_Shoulders, Instrument_Sans, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Dock from "./components/Dock";
+import SiteHeader from "./components/SiteHeader";
 import AppShell from "./components/AppShell";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const display = Big_Shoulders({
+  variable: "--font-bignum",
+  subsets: ["latin"],
+  weight: ["600", "700", "800", "900"],
+});
+
+const body = Instrument_Sans({
+  variable: "--font-body",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
+const mono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "FormulAI — 2026 Intelligence Center",
-  description: "Race prediction and live analysis for the 2026 F1 season",
+  title: "FormulAI — F1 podium forecasts, scored in public",
+  description:
+    "Calibrated podium probabilities for every 2026 Formula 1 race, with the full prediction-versus-result record.",
 };
 
 export default function RootLayout({
@@ -25,22 +32,20 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-ink-0 text-fg`}
+        className={`${display.variable} ${body.variable} ${mono.variable} antialiased bg-ink-1 text-fg`}
         suppressHydrationWarning
       >
-        {/* The app sits as a rounded frame inset from a black page plane.
-            Navigation floats over it as a dock rather than occupying a
-            column, so the full frame width belongs to content. */}
-        <div className="h-screen p-0 sm:p-3 lg:p-4">
-          <div
-            className="h-full rounded-none sm:rounded-[var(--radius-frame)]
-                       bg-ink-1 border border-line overflow-hidden"
-          >
-            <AppShell>{children}</AppShell>
-          </div>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50
+                     focus:bg-accent focus:text-white focus:px-3 focus:py-2 focus:rounded"
+        >
+          Skip to content
+        </a>
+        <div className="h-screen flex flex-col">
+          <SiteHeader />
+          <AppShell>{children}</AppShell>
         </div>
-
-        <Dock />
       </body>
     </html>
   );

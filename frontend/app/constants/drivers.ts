@@ -141,3 +141,8 @@ export function prettyName(key: string): string {
         /\b\w/g, (c) => c.toUpperCase()
     );
 }
+
+/** Three-letter timing code (ANT, VER…) for compact tables. */
+export function driverCode(key: string): string {
+    return resolveDriver(key)?.code ?? key.slice(0, 3).toUpperCase();
+}

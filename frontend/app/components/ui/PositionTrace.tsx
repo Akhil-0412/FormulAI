@@ -173,7 +173,7 @@ export default function PositionTrace({
         : focus.get(ranked[0]?.driverId ?? "")?.color ?? FIELD;
 
     return (
-        <div className="relative" onMouseLeave={() => setHovered(null)}>
+        <div className="relative overflow-hidden" onMouseLeave={() => setHovered(null)}>
             {markDriver && (
                 <div
                     className="absolute inset-0 flex items-center justify-center pointer-events-none select-none"
@@ -350,8 +350,14 @@ export default function PositionTrace({
                 className="flex justify-between mt-1"
                 style={{ paddingLeft: 30, paddingRight: projection?.length ? 74 : 14 }}
             >
+                {/* Zero-width anchors keep labels on their points; on phones only
+                    every third is shown so they can't overflow the card. */}
                 {rounds.map((r) => (
-                    <span key={r.round} className="text-[9px] text-fg-subtle num">
+                    <span
+                        key={r.round}
+                        className="w-0 flex justify-center text-[9px] text-fg-subtle num
+                                   max-sm:[&:not(:nth-child(3n+1))]:invisible"
+                    >
                         {r.label}
                     </span>
                 ))}

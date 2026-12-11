@@ -4,9 +4,9 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 
-import TopBar from "./components/TopBar";
+import ForecastHero from "./components/ForecastHero";
+import SeasonReview from "./components/SeasonReview";
 import RaceFilmstrip, { RaceCard } from "./components/RaceFilmstrip";
-import DotGrid from "./components/ui/DotGrid";
 import DriverAvatar from "./components/ui/DriverAvatar";
 import PositionTrace from "./components/ui/PositionTrace";
 import { resolveDriver, prettyName, TEAM_LOGOS } from "./constants/drivers";
@@ -15,11 +15,11 @@ import {
   toDriverSeries,
   buildRoundLabels,
   computeStandings,
+  computeConstructorStandings,
   RoundResult,
 } from "./lib/season";
 import {
   SectionHeading,
-  Badge,
   StatTile,
   Placeholder,
   EmptyState,
@@ -28,15 +28,6 @@ import {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "https://akhil-008-formulai-backend-api.hf.space";
-
-/* Constructor points are still placeholder — the driver standings are now
-   derived from real results, so don't add hardcoded driver rows here or the
-   rail will contradict the chart. */
-const TOP_CONSTRUCTORS = [
-  { name: "Mercedes", points: 135, color: "#00D2BE" },
-  { name: "Ferrari", points: 90, color: "#E80020" },
-  { name: "McLaren", points: 56, color: "#FF8000" },
-];
 
 function useCountdown(targetDate: string) {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
@@ -79,6 +70,7 @@ export default function Home() {
   const [nextIdx, setNextIdx] = useState<number>(-1);
   const [evaluation, setEvaluation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [nextSeasonR1, setNextSeasonR1] = useState<string | null>(null);
   const [prevWinner, setPrevWinner] = useState<string | null>(null);
   const [seasonRounds, setSeasonRounds] = useState<RoundResult[]>([]);
   const [resultsLoading, setResultsLoading] = useState(true);
@@ -124,6 +116,23 @@ export default function Home() {
       }
     })();
   }, []);
+
+  /* Off-season: schedule loaded and no race date still ahead. */
+  const offSeason = !loading && races.length > 0 && !races.some(
+    (r: any) => new Date(`${r.date}T${r.time || "00:00:00Z"}`).getTime() > Date.now()
+  );
+
+  /* If the next calendar is already published, show its opening date. */
+  useEffect(() => {
+    if (!offSeason) return;
+    fetch("https://api.jolpi.ca/ergast/f1/2027.json")
+      .then((r) => r.json())
+      .then((d) => {
+        const first = d?.MRData?.RaceTable?.Races?.[0];
+        if (first?.date) setNextSeasonR1(first.date);
+      })
+      .catch(() => {});
+  }, [offSeason]);
 
   const nextRace: RaceCard = useMemo(() => {
     if (nextIdx < 0 || !races[nextIdx]) {
@@ -210,15 +219,10 @@ export default function Home() {
     }));
   }, [evaluation]);
 
-  const podium: { driver: string; prob: number }[] = useMemo(() => {
-    const p = evaluation?.next_race?.prediction;
-    const probs = evaluation?.next_race?.probabilities ?? {};
-    if (!Array.isArray(p)) return [];
-    return p.slice(0, 3).map((d: string) => ({
-      driver: d,
-      prob: typeof probs[d] === "number" ? probs[d] : 0,
-    }));
-  }, [evaluation]);
+  const constructors = useMemo(
+    () => computeConstructorStandings(seasonRounds),
+    [seasonRounds]
+  );
 
   const seasonAccuracy =
     typeof evaluation?.avg_correct_out_of_3 === "number"
@@ -226,15 +230,35 @@ export default function Home() {
       : null;
 
   return (
-    <div className="max-w-[1500px] mx-auto pb-10">
-      <TopBar driversOnGrid={20} driversTotal={20} teamCount={10} />
+    <div className="max-w-[1400px] mx-auto pb-10">
+      {offSeason ? (
+        <SeasonReview
+          year={2026}
+          driverChampion={standings[0] ?? null}
+          constructorChampion={constructors[0] ?? null}
+        />
+      ) : (
+        <ForecastHero />
+      )}
+      <div className="h-8" />
 
-      <RaceFilmstrip
-        previous={prevRace}
-        next={nextRace}
-        upcoming={upcomingRace}
-        countdown={countdown}
-      />
+      {offSeason ? (
+        <section className="card p-6" aria-label="Season status">
+          <p className="text-[15px]">
+            Season complete.{" "}
+            {nextSeasonR1
+              ? `The 2027 season opens on ${new Date(nextSeasonR1).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}.`
+              : "2027 forecasts begin when the calendar is published."}
+          </p>
+        </section>
+      ) : (
+        <RaceFilmstrip
+          previous={prevRace}
+          next={nextRace}
+          upcoming={upcomingRace}
+          countdown={countdown}
+        />
+      )}
 
       {/* Body: main column + right rail */}
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 mt-4">
@@ -265,66 +289,6 @@ export default function Home() {
               <Placeholder lines={5} />
             ) : (
               <EmptyState message="No completed rounds yet this season." />
-            )}
-          </section>
-
-          {/* Podium prediction cards */}
-          <section>
-            <SectionHeading title="Predicted podium" meta={nextRace.name} />
-
-            {podium.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {podium.map((p, idx) => {
-                  const d = resolveDriver(p.driver);
-                  return (
-                    <article
-                      key={p.driver}
-                      className="card card-interactive p-5 relative overflow-hidden"
-                    >
-                      {/* Team colour as a hairline at the top edge — identity
-                          without the accent-rail-on-a-rounded-card cliché. */}
-                      <span
-                        className="absolute top-0 left-5 right-5 h-[2px] rounded-full"
-                        style={{ backgroundColor: d?.color ?? "var(--color-line-strong)" }}
-                        aria-hidden
-                      />
-
-                      <div className="flex items-start gap-3 mb-4">
-                        <DriverAvatar driverKey={p.driver} size={44} ring />
-                        <div className="min-w-0 flex-1">
-                          <p className="label-xs mb-1">P{idx + 1}</p>
-                          <h3 className="h-card text-fg truncate">
-                            {d?.name ?? prettyName(p.driver)}
-                          </h3>
-                          <p
-                            className="text-[11px] truncate"
-                            style={{ color: d?.color ?? "var(--color-fg-muted)" }}
-                          >
-                            {d?.team ?? "—"}
-                          </p>
-                        </div>
-                        <Badge tone={idx === 0 ? "accent" : "neutral"}>
-                          {(p.prob * 100).toFixed(1)}%
-                        </Badge>
-                      </div>
-
-                      <div className="pt-4 border-t border-line">
-                        <p className="label-xs mb-2.5">Monte Carlo · 10k sims</p>
-                        <DotGrid
-                          probability={p.prob}
-                          label={`${d?.name ?? p.driver}: ${(p.prob * 100).toFixed(1)}% of simulations end on the podium`}
-                        />
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            ) : loading ? (
-              <div className="card p-6"><Placeholder lines={3} /></div>
-            ) : (
-              <div className="card p-6">
-                <EmptyState message="Prediction unavailable — the backend hasn't scored this round yet." />
-              </div>
             )}
           </section>
         </div>
@@ -385,11 +349,12 @@ export default function Home() {
           <section className="card p-5">
             <SectionHeading title="Constructors" />
             <div className="flex flex-col gap-2">
-              {TOP_CONSTRUCTORS.map((t, i) => {
+              {constructors.slice(0, 3).map((t, i) => {
                 const logo = TEAM_LOGOS[t.name];
+                const color = resolveDriver(standings.find((s) => resolveDriver(s.driverId)?.team === t.name)?.driverId ?? "")?.color ?? "var(--color-fg-subtle)";
                 return (
                   <div
-                    key={t.name}
+                    key={t.constructorId}
                     className="card-raised card-interactive flex items-center gap-3 p-3"
                   >
                     <span className="w-5 text-[13px] font-bold text-fg-subtle num shrink-0">
@@ -397,7 +362,7 @@ export default function Home() {
                     </span>
                     <span
                       className="w-1.5 h-8 rounded-full shrink-0"
-                      style={{ backgroundColor: t.color }}
+                      style={{ backgroundColor: color }}
                       aria-hidden
                     />
                     <p className="text-[13px] font-semibold text-fg flex-1 truncate">

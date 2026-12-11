@@ -104,7 +104,7 @@ export function Badge({
     };
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1
+            className={`inline-flex items-center gap-1.5 rounded-[3px] px-2 py-0.5
                         text-[11px] font-semibold num ${tones[tone]}`}
         >
             {tone === "live" && <span className="live-dot" />}
@@ -140,7 +140,7 @@ export function StatTile({
                 {label}
             </p>
             <p
-                className={`text-[34px] font-bold leading-none tracking-[-0.03em] ${accent ? "text-white" : "text-fg"
+                className={`font-display text-[44px] font-bold leading-none ${accent ? "text-white" : "text-fg"
                     }`}
             >
                 {value}

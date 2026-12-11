@@ -11,26 +11,27 @@
 
 @theme {
   /* Surfaces — near-black, stepped by elevation, not opacity */
-  --color-ink-0: #000000;   /* page plane behind the app frame */
-  --color-ink-1: #070708;   /* app frame */
-  --color-ink-2: #0e0e10;   /* card */
-  --color-ink-3: #16161a;   /* raised card / chip */
-  --color-ink-4: #1e1e24;   /* hover, active chip */
+  --color-ink-0: #09090a;   /* page plane behind the app frame */
+  --color-ink-1: #0e0f10;   /* app frame */
+  --color-ink-2: #151618;   /* card */
+  --color-ink-3: #1d1f22;   /* raised card / chip */
+  --color-ink-4: #282b2f;   /* hover, active chip */
 
   /* Ink */
-  --color-fg:        #ffffff;
-  --color-fg-muted:  #9b9ba4;
-  --color-fg-subtle: #5f5f68;
+  --color-fg:        #f3f1ec;
+  --color-fg-muted:  #a5a49e;
+  --color-fg-subtle: #77766f;
 
   /* Accent — F1 red. Reserved for emphasis; not a background wash. */
-  --color-accent:      #e80020;
-  --color-accent-hot:  #ff2038;
+  --color-accent:      #e10600;
+  --color-accent-hot:  #ff3b30;
   --color-accent-dim:  #7a0616;
   --color-accent-wash: rgba(232, 0, 32, 0.12);
 
   /* Live / status. Deliberately few — a status colour must never
      read as "just another series colour". */
-  --color-live:    #ff2038;
+  --color-live:    #ff3b30;
+  --color-purple:  #b56cff;   /* timing-screen purple: fastest / model's top pick */
   --color-good:    #35d07f;
   --color-warn:    #ffb020;
   --color-neutral: #6f7480;
@@ -40,11 +41,14 @@
   --color-line-strong: rgba(255, 255, 255, 0.14);
 
   /* Radii — the reference is generously rounded; keep it consistent */
-  --radius-chip: 12px;
-  --radius-card: 18px;
-  --radius-frame: 28px;
+  --radius-chip: 4px;
+  --radius-card: 6px;
+  --radius-frame: 0px;
+}
 
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+@theme inline {
+  --font-display: var(--font-bignum), 'Arial Narrow', sans-serif;
+  --font-sans: var(--font-body), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
@@ -60,6 +64,7 @@ body {
 }
 
 body {
+  font-family: var(--font-body), system-ui, -apple-system, sans-serif;
   background: var(--color-ink-0);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
@@ -73,32 +78,73 @@ body {
    look like two products stapled together.
    ──────────────────────────────────────────────────────────── */
 
+.h-display,
+.h-section,
+.h-card {
+  font-family: var(--font-bignum), 'Arial Narrow', sans-serif;
+  text-transform: uppercase;
+}
+
 .h-display {
-  font-size: clamp(30px, 3.6vw, 46px);
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  font-weight: 700;
+  font-size: clamp(44px, 7vw, 104px);
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+  font-weight: 800;
 }
 
 .h-section {
-  font-size: clamp(22px, 2.1vw, 30px);
-  line-height: 1.1;
-  letter-spacing: -0.022em;
+  font-size: clamp(24px, 2.4vw, 34px);
+  line-height: 1;
+  letter-spacing: 0;
   font-weight: 700;
 }
 
 .h-card {
-  font-size: 15px;
-  letter-spacing: -0.01em;
-  font-weight: 650;
+  font-size: 19px;
+  line-height: 1.05;
+  font-weight: 700;
 }
 
 .label-xs {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: var(--color-fg-subtle);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+  color: var(--color-fg-muted);
+}
+
+/* Kerb: the red/white stripe at the edge of every F1 corner, used as
+   the one structural rule in the system. */
+.kerb {
+  height: 6px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-accent) 0 14px,
+    #f3f1ec 14px 28px
+  );
+}
+
+.kerb-thin {
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-accent) 0 8px,
+    #f3f1ec 8px 16px
+  );
+}
+
+/* Timing-sheet table */
+.timing th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-line-strong);
+}
+.timing td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-line);
+  font-variant-numeric: tabular-nums;
 }
 
 .num {
