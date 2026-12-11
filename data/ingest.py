@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from data.db import (
@@ -61,39 +62,91 @@ def _circuit_key(circuit_id: str) -> str:
     return mapping.get(circuit_id, circuit_id)
 
 
-def ingest_season(year: int, client: JolpicaClient | None = None) -> int:
-    """Ingest a complete season of race results into the database.
+# A race that ran in the last few days may simply not be in Jolpica yet; that
+# is "not ready", not a failure. Older than this and it counts as missing.
+_RESULTS_GRACE = timedelta(days=3)
+_PER_ROUND_MAX = 3  # at most this many due rounds are fetched one by one
 
-    Args:
-        year: Season year.
-        client: Optional Jolpica client (created if not provided).
+
+def _completed_rounds(year: int) -> set[int]:
+    with get_connection() as conn:
+        rows = conn.execute("SELECT race_id FROM ingest_rounds WHERE substr(race_id, 1, 4) = ?", (str(year),))
+        return {int(r[0].split("_")[1]) for r in rows}
+
+
+def _mark_round_complete(race_id: str) -> None:
+    with get_connection() as conn:
+        conn.execute("INSERT OR REPLACE INTO ingest_rounds (race_id, completed_at) VALUES (?, ?)",
+                     (race_id, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+
+
+def ingest_season(year: int, client: JolpicaClient | None = None) -> int:
+    """Ingest the rounds of a season that are not yet in the database.
+
+    One schedule call finds the rounds that have been run; rounds already
+    recorded in `ingest_rounds` are never fetched again, so a run with nothing
+    new costs a single request and succeeds. A round that fails is left
+    unrecorded (retried next run) and IncompleteSeasonError is raised.
 
     Returns:
-        Number of races ingested.
+        Number of races ingested this call.
     """
     if client is None:
         client = JolpicaClient()
 
     init_db()
-    races = client.get_all_season_results(year)
-    logger.info("Ingesting %d races for %d", len(races), year)
+    today = date.today()
+    done = _completed_rounds(year)
+    due = {int(r["round"]): r for r in client.get_schedule(year)
+           if r.get("date") and date.fromisoformat(r["date"]) <= today and int(r["round"]) not in done}
+    if not due:
+        logger.info("%d: nothing new to ingest", year)
+        return 0
+
+    failures = 0
+    if len(due) <= _PER_ROUND_MAX:  # avoid re-paginating the whole season for a few rounds
+        fetched = []
+        for rnd in sorted(due):
+            try:
+                fetched += client.get_race_results(year, rnd)
+            except Exception as exc:
+                failures += 1
+                logger.error("Failed to fetch results for %d R%d: %s", year, rnd, exc)
+    else:
+        fetched = client.get_all_season_results(year)
+    # A race with no Results rows is "not published yet", never ingested or completed.
+    races = [r for r in fetched if int(r["round"]) in due and r.get("Results")]
+    logger.info("Ingesting %d new races for %d (rounds %s)", len(races), year, sorted(due))
 
     count = 0
-    failures = 0
+    clean_rounds = []  # fully ingested; marked complete only once sprints succeed too
     for race_data in races:
         try:
-            failures += _ingest_single_race(year, race_data, client)
+            round_failures = _ingest_single_race(year, race_data, client)
             count += 1
+            failures += round_failures
+            if not round_failures:
+                clean_rounds.append(int(race_data["round"]))
         except Exception as exc:
             failures += 1
             logger.error("Failed to ingest %s %d R%s: %s",
                          race_data.get("raceName", "?"), year, race_data.get("round", "?"), exc)
 
-    logger.info("Ingested %d/%d races for %d", count, len(races), year)
-    if year >= 2021 and not _ingest_sprints(year, client):  # sprints started in 2021
+    got = {int(r["round"]) for r in races}
+    for rnd, sched in sorted(due.items()):
+        if rnd not in got and date.fromisoformat(sched["date"]) < today - _RESULTS_GRACE:
+            failures += 1
+            logger.error("%d R%d ran on %s but Jolpica has no results for it", year, rnd, sched["date"])
+
+    logger.info("Ingested %d/%d races for %d", count, len(due), year)
+    sprints_ok = year < 2021 or _ingest_sprints(year, client)  # sprints started in 2021
+    if not sprints_ok:
         failures += 1
+    else:
+        for rnd in clean_rounds:
+            _mark_round_complete(f"{year}_{rnd}")
     if failures:
-        raise IncompleteSeasonError(year, failures, len(races))
+        raise IncompleteSeasonError(year, failures, len(due))
     return count
 
 

@@ -240,6 +240,13 @@ CREATE TABLE IF NOT EXISTS sprint_results (
     FOREIGN KEY (race_id) REFERENCES races(race_id)
 );
 
+-- A round is listed here only once its results, qualifying, standings and
+-- pit stops were all fetched, so ingestion never re-fetches finished rounds.
+CREATE TABLE IF NOT EXISTS ingest_rounds (
+    race_id         TEXT PRIMARY KEY,
+    completed_at    TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_tyre_stints_race ON tyre_stints(race_id, driver_id);
 CREATE INDEX IF NOT EXISTS idx_lap_data_race ON lap_data(race_id, driver_id);
 """

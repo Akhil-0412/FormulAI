@@ -8,23 +8,41 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
-from tenacity import RetryError, retry, stop_after_attempt, wait_exponential
 
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
-# Jolpica rate limit: 4 requests/second. Pagination means a single season now
-# issues many more calls than before, so this client paces its own requests
-# rather than relying on retry/backoff alone — sustained bursts trip a
-# longer server-side cooldown that per-request retries can't out-wait.
+# Jolpica's published limits (unauthenticated): 4 requests/second burst and
+# 500 requests/hour sustained, and "wait at least Retry-After seconds" on a
+# 429. Every attempt counts against the quota, so retries are paced too.
 _CLIENT_TIMEOUT = 15.0
-_MIN_REQUEST_INTERVAL = 0.3  # ~3.3 req/s, under the stated 4/s limit
-_BREAKER_THRESHOLD = 3       # consecutive exhausted-retry calls before failing fast
+_MIN_REQUEST_INTERVAL = 0.3   # ~3.3 req/s, under the 4/s burst limit
+_MAX_REQUESTS_PER_RUN = 400   # attempts per client, under the 500/hour limit
+_MAX_ATTEMPTS = 5
+_BACKOFF_BASE = 2.0           # 2, 4, 8, 16 s between attempts
+_MAX_WAIT = 120.0             # never sleep longer than this for one retry
+_BREAKER_THRESHOLD = 3        # consecutive exhausted calls before failing fast
 
 
 class RateLimitExhausted(RuntimeError):
     """Jolpica keeps refusing requests; stop for this run and resume later."""
+
+
+class RequestFailed(RuntimeError):
+    """A request still failed (429/5xx/network) after all its attempts."""
+
+
+def _retry_delay(resp: httpx.Response | None, attempt: int) -> float:
+    """Seconds to wait before the next attempt: Retry-After, else 2**attempt."""
+    backoff = _BACKOFF_BASE ** attempt
+    try:
+        retry_after = float(resp.headers.get("Retry-After", "")) if resp is not None else 0.0
+    except ValueError:
+        retry_after = 0.0
+    if retry_after > _MAX_WAIT:  # retrying earlier than asked would just be refused again
+        raise RequestFailed(f"Retry-After {retry_after:.0f}s exceeds the {_MAX_WAIT:.0f}s cap")
+    return min(max(backoff, retry_after), _MAX_WAIT)
 
 
 @dataclass
@@ -35,6 +53,8 @@ class JolpicaClient:
     _client: httpx.Client | None = field(default=None, init=False, repr=False)
     _last_request_time: float = field(default=0.0, init=False, repr=False)
     _consecutive_failures: int = field(default=0, init=False, repr=False)
+    max_requests: int = _MAX_REQUESTS_PER_RUN
+    _requests_made: int = field(default=0, init=False, repr=False)
 
     def _get_client(self) -> httpx.Client:
         if self._client is None or self._client.is_closed:
@@ -57,13 +77,29 @@ class JolpicaClient:
             time.sleep(_MIN_REQUEST_INTERVAL - elapsed)
         self._last_request_time = time.monotonic()
 
-    @retry(stop=stop_after_attempt(6), wait=wait_exponential(min=1, max=30))
     def _get_with_retry(self, path: str, params: dict[str, Any] | None = None) -> dict:
-        self._throttle()
-        resp = self._get_client().get(path, params=params)
-        resp.raise_for_status()
-        data = resp.json()
-        return data.get("MRData", data)
+        """GET with backoff on 429/5xx/network errors; other 4xx raise at once."""
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
+            if self._requests_made >= self.max_requests:
+                raise RateLimitExhausted(f"Request budget ({self.max_requests}) used up; skipped {path}")
+            self._requests_made += 1
+            self._throttle()
+            resp = None
+            try:
+                resp = self._get_client().get(path, params=params)
+                if resp.status_code != 429 and resp.status_code < 500:
+                    resp.raise_for_status()
+                    data = resp.json()
+                    return data.get("MRData", data)
+            except httpx.TransportError:
+                pass
+            if attempt < _MAX_ATTEMPTS:
+                delay = _retry_delay(resp, attempt)
+                logger.warning("%s: %s, retrying in %.0fs (attempt %d/%d)", path,
+                               resp.status_code if resp is not None else "network error",
+                               delay, attempt, _MAX_ATTEMPTS)
+                time.sleep(delay)
+        raise RequestFailed(f"{path} still failing after {_MAX_ATTEMPTS} attempts")
 
     def _get(self, path: str, params: dict[str, Any] | None = None) -> dict:
         """Make a GET request and return the MRData dict.
@@ -77,7 +113,7 @@ class JolpicaClient:
             raise RateLimitExhausted(f"Jolpica rate limit exhausted; skipped {path}")
         try:
             data = self._get_with_retry(path, params)
-        except RetryError:
+        except RequestFailed:
             self._consecutive_failures += 1
             raise
         self._consecutive_failures = 0
