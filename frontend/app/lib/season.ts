@@ -196,17 +196,3 @@ export function computeConstructorStandings(rounds: RoundResult[]) {
         }))
         .sort((a, b) => b.points - a.points);
 }
-
-/** Pivot rounds → one series per driver, with cumulative points. */
-export function toDriverSeries(rounds: RoundResult[]) {
-    const ids = new Set<string>();
-    for (const r of rounds) Object.keys(r.finishers).forEach((d) => ids.add(d));
-
-    return [...ids].map((driverId) => ({
-        driverId,
-        positions: rounds.map((r) =>
-            driverId in r.finishers ? r.finishers[driverId] : null
-        ),
-        points: rounds.reduce((sum, r) => sum + (r.points[driverId] ?? 0), 0),
-    }));
-}

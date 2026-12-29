@@ -1,5 +1,6 @@
 from langchain_core.tools import tool
-from pydantic import BaseModel, Field
+
+from api.chatbot import forecast
 
 @tool
 def get_2026_driver_lineup() -> str:
@@ -60,53 +61,21 @@ def get_driver_stats(driver_name: str) -> str:
     return f"Driver stats not found for {driver_name}. Provide general information."
 
 @tool
-def get_telemetry_comparison(driver1: str, driver2: str) -> str:
-    """Provides a telemetry chart and map visualization for two drivers. Always use this tool if the user asks for a comparison or telemetry."""
-    def get_code(name: str):
-        mapping = {
-            "verstappen": "VER", "norris": "NOR", "hamilton": "HAM",
-            "leclerc": "LEC", "russell": "RUS", "piastri": "PIA",
-            "sainz": "SAI", "alonso": "ALO", "perez": "PER",
-            "gasly": "GAS", "ocon": "OCO", "albon": "ALB",
-            "stroll": "STR", "bottas": "BOT", "hulkenberg": "HUL",
-            "tsunoda": "TSU", "bearman": "BEA", "antonelli": "ANT",
-            "colapinto": "COL", "lawson": "LAW", "hadjar": "HAD",
-            "bortoleto": "BOR", "lindblad": "LIN"
-        }
-        for k, v in mapping.items():
-            if k in name.lower(): return v
-        return name[:3].upper() if len(name) >= 3 else "UNK"
-        
-    d1_code = get_code(driver1)
-    d2_code = get_code(driver2)
-    
-    d1_color = "#E80020" if d1_code in ["LEC", "SAI", "HAM"] else "#3671C6" if d1_code in ["VER", "PER", "LAW", "TSU"] else "#FF8000" if d1_code in ["NOR", "PIA"] else "#00D2BE"
-    d2_color = "#00D2BE" if d2_code in ["RUS", "ANT"] else "#E80020" if d2_code in ["LEC", "SAI", "HAM"] else "#FF8000" if d2_code in ["NOR", "PIA"] else "#3671C6"
-    
-    return f"""
-    The user requested telemetry. Please include the following exact JSON structure in the 'visualizations' array of your final response:
-    [
-        {{
-            "type": "chart", "component": "LineChart",
-            "chart_data": {{
-                "labels": ["150m", "100m", "50m", "Apex", "+50m"],
-                "datasets": [
-                    {{"label": "{driver1}", "data": [334, 280, 160, 105, 190], "borderColor": "{d1_color}", "backgroundColor": "rgba(100,100,100,0.1)"}},
-                    {{"label": "{driver2}", "data": [328, 260, 150, 110, 185], "borderColor": "{d2_color}", "backgroundColor": "rgba(100,100,100,0.1)"}}
-                ]
-            }},
-            "options": {{"title": "Braking Zone Analysis — Turn 1 Speed (kph)"}}
-        }},
-        {{
-            "type": "map", "component": "TrackMap",
-            "geo_json": {{
-                "type": "FeatureCollection",
-                "features": [
-                    {{"type": "Feature", "geometry": {{"type": "Point", "coordinates": [144.968, -37.841]}}, "properties": {{"id": "DRV_{d1_code}", "speed": 334, "active_aero": "X-Mode", "label": "{d1_code}"}}}},
-                    {{"type": "Feature", "geometry": {{"type": "Point", "coordinates": [144.969, -37.842]}}, "properties": {{"id": "DRV_{d2_code}", "speed": 328, "active_aero": "Z-Mode", "label": "{d2_code}"}}}}
-                ]
-            }}
-        }}
-    ]
-    And make sure to mention the telemetry findings in the text_response.
+def get_next_race_forecast() -> str:
+    """Forecast for the next Grand Prix: every driver's chance of winning and of a podium, with the model's past accuracy."""
+    return forecast.next_race_text()
+
+@tool
+def get_season_forecast(
+    season: int | None = None,
+    drivers: list[str] | None = None,
+    moves: dict[str, str] | None = None,
+) -> str:
+    """Forecast for a whole season, up to two years ahead: chances for the drivers' and teams' titles, for winning
+    any one race, points ranges and a confidence level. Use it for every question about the future.
+
+    season: the year asked about; leave out for the next title to be decided.
+    drivers: driver names asked about, if any.
+    moves: only for what-if questions, e.g. {"Hamilton": "Mercedes"}, or {"Alonso": "retired"}.
     """
+    return forecast.season_text(season, drivers, moves)

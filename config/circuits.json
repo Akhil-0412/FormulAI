@@ -188,6 +188,55 @@
       "type": "street",
       "overtake_difficulty": 0.6,
       "race_start_hour_local": 15
+    },
+    "hockenheimring": {
+      "lat": 49.3278,
+      "lon": 8.5658,
+      "type": "technical",
+      "overtake_difficulty": 0.5,
+      "race_start_hour_local": 14
+    },
+    "istanbul": {
+      "lat": 40.9517,
+      "lon": 29.405,
+      "type": "technical",
+      "overtake_difficulty": 0.5,
+      "race_start_hour_local": 13
+    },
+    "mugello": {
+      "lat": 43.9975,
+      "lon": 11.3719,
+      "type": "high_speed",
+      "overtake_difficulty": 0.7,
+      "race_start_hour_local": 15
+    },
+    "nurburgring": {
+      "lat": 50.3356,
+      "lon": 6.9475,
+      "type": "technical",
+      "overtake_difficulty": 0.5,
+      "race_start_hour_local": 14
+    },
+    "portimao": {
+      "lat": 37.227,
+      "lon": -8.6267,
+      "type": "technical",
+      "overtake_difficulty": 0.5,
+      "race_start_hour_local": 14
+    },
+    "ricard": {
+      "lat": 43.2506,
+      "lon": 5.7919,
+      "type": "technical",
+      "overtake_difficulty": 0.6,
+      "race_start_hour_local": 15
+    },
+    "sochi": {
+      "lat": 43.4057,
+      "lon": 39.9578,
+      "type": "street",
+      "overtake_difficulty": 0.5,
+      "race_start_hour_local": 14
     }
   }
 }

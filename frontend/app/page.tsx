@@ -4,23 +4,22 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 
-import TopBar from "./components/TopBar";
+import { useSeason } from "./lib/useSeason";
+import ForecastHero from "./components/ForecastHero";
+import SeasonReview from "./components/SeasonReview";
 import RaceFilmstrip, { RaceCard } from "./components/RaceFilmstrip";
-import DotGrid from "./components/ui/DotGrid";
 import DriverAvatar from "./components/ui/DriverAvatar";
-import PositionTrace from "./components/ui/PositionTrace";
+import SeasonForm from "./components/ui/SeasonForm";
 import { resolveDriver, prettyName, TEAM_LOGOS } from "./constants/drivers";
 import {
   fetchSeasonResults,
-  toDriverSeries,
   buildRoundLabels,
   computeStandings,
+  computeConstructorStandings,
   RoundResult,
 } from "./lib/season";
 import {
   SectionHeading,
-  Badge,
-  StatTile,
   Placeholder,
   EmptyState,
 } from "./components/ui/Primitives";
@@ -28,15 +27,6 @@ import {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "https://akhil-008-formulai-backend-api.hf.space";
-
-/* Constructor points are still placeholder — the driver standings are now
-   derived from real results, so don't add hardcoded driver rows here or the
-   rail will contradict the chart. */
-const TOP_CONSTRUCTORS = [
-  { name: "Mercedes", points: 135, color: "#00D2BE" },
-  { name: "Ferrari", points: 90, color: "#E80020" },
-  { name: "McLaren", points: 56, color: "#FF8000" },
-];
 
 function useCountdown(targetDate: string) {
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
@@ -75,39 +65,28 @@ function toCard(r: any, round: number): RaceCard {
 }
 
 export default function Home() {
-  const [races, setRaces] = useState<any[]>([]);
-  const [nextIdx, setNextIdx] = useState<number>(-1);
+  const { season, races, loading } = useSeason();
   const [evaluation, setEvaluation] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [nextSeasonR1, setNextSeasonR1] = useState<string | null>(null);
   const [prevWinner, setPrevWinner] = useState<string | null>(null);
   const [seasonRounds, setSeasonRounds] = useState<RoundResult[]>([]);
   const [resultsLoading, setResultsLoading] = useState(true);
   const [standingsExpanded, setStandingsExpanded] = useState(false);
 
+  /* First round still ahead; after the last race, stay on the final one. */
+  const nextIdx = useMemo(() => {
+    if (!races.length) return -1;
+    const idx = races.findIndex(
+      (r: any) => new Date(`${r.date}T${r.time || "00:00:00Z"}`).getTime() > Date.now()
+    );
+    return idx < 0 ? races.length - 1 : idx;
+  }, [races]);
+
   useEffect(() => {
+    if (!season) return;
     (async () => {
       try {
-        const res = await fetch("https://api.jolpi.ca/ergast/f1/2026.json");
-        const data = await res.json();
-        const list = data.MRData.RaceTable.Races ?? [];
-        setRaces(list);
-
-        const now = Date.now();
-        let idx = list.findIndex(
-          (r: any) => new Date(`${r.date}T${r.time || "00:00:00Z"}`).getTime() > now
-        );
-        if (idx < 0) idx = Math.max(list.length - 1, 0);
-        setNextIdx(idx);
-      } catch (err) {
-        console.error("Failed to fetch F1 schedule:", err);
-      } finally {
-        setLoading(false);
-      }
-    })();
-
-    (async () => {
-      try {
-        setSeasonRounds(await fetchSeasonResults(2026));
+        setSeasonRounds(await fetchSeasonResults(season));
       } catch (err) {
         console.error("Failed to fetch season results:", err);
       } finally {
@@ -123,7 +102,24 @@ export default function Home() {
         console.error("Failed to fetch evaluation:", err);
       }
     })();
-  }, []);
+  }, [season]);
+
+  /* Off-season: schedule loaded and no race date still ahead. */
+  const offSeason = !loading && races.length > 0 && !races.some(
+    (r: any) => new Date(`${r.date}T${r.time || "00:00:00Z"}`).getTime() > Date.now()
+  );
+
+  /* If the next calendar is already published, show its opening date. */
+  useEffect(() => {
+    if (!offSeason) return;
+    fetch(`https://api.jolpi.ca/ergast/f1/${(season ?? 0) + 1}.json`)
+      .then((r) => r.json())
+      .then((d) => {
+        const first = d?.MRData?.RaceTable?.Races?.[0];
+        if (first?.date) setNextSeasonR1(first.date);
+      })
+      .catch(() => {});
+  }, [offSeason, season]);
 
   const nextRace: RaceCard = useMemo(() => {
     if (nextIdx < 0 || !races[nextIdx]) {
@@ -148,7 +144,7 @@ export default function Home() {
     (async () => {
       try {
         const res = await fetch(
-          `https://api.jolpi.ca/ergast/f1/2026/${round}/results.json?limit=1`
+          `https://api.jolpi.ca/ergast/f1/${season}/${round}/results.json?limit=1`
         );
         const data = await res.json();
         const winner =
@@ -158,7 +154,7 @@ export default function Home() {
         /* Left flank falls back to "Result pending". */
       }
     })();
-  }, [nextIdx, races]);
+  }, [nextIdx, races, season]);
 
   const prevRace = nextIdx > 0
     ? { ...toCard(races[nextIdx - 1], Number(races[nextIdx - 1].round)), result: prevWinner ?? undefined }
@@ -180,16 +176,7 @@ export default function Home() {
 
   const countdown = useCountdown(targetDate);
 
-  /* Position-by-round for the whole field. */
-  const traceRounds = useMemo(() => {
-    const labels = buildRoundLabels(seasonRounds);
-    return seasonRounds.map((r, i) => ({ round: r.round, label: labels[i] }));
-  }, [seasonRounds]);
-
-  const traceSeries = useMemo(
-    () => toDriverSeries(seasonRounds),
-    [seasonRounds]
-  );
+  const roundLabels = useMemo(() => buildRoundLabels(seasonRounds), [seasonRounds]);
 
   /* Standings come from the same results the chart uses, so the rail and
      the legend can't disagree about who's second. */
@@ -198,27 +185,14 @@ export default function Home() {
     [seasonRounds]
   );
 
-  /* Dashed extension to the next round. Sourced from the model's actual
-     podium pick — nothing is drawn if the backend hasn't scored the race,
-     rather than extrapolating a line the model didn't produce. */
-  const projectedNext = useMemo(() => {
-    const p = evaluation?.next_race?.prediction;
-    if (!Array.isArray(p)) return undefined;
-    return p.slice(0, 3).map((driverId: string, i: number) => ({
-      driverId,
-      position: i + 1,
-    }));
-  }, [evaluation]);
+  /* The model's actual podium pick for the next round. Nothing is drawn if
+     the backend hasn't scored the race. */
+  const nextPicks = evaluation?.next_race?.prediction;
 
-  const podium: { driver: string; prob: number }[] = useMemo(() => {
-    const p = evaluation?.next_race?.prediction;
-    const probs = evaluation?.next_race?.probabilities ?? {};
-    if (!Array.isArray(p)) return [];
-    return p.slice(0, 3).map((d: string) => ({
-      driver: d,
-      prob: typeof probs[d] === "number" ? probs[d] : 0,
-    }));
-  }, [evaluation]);
+  const constructors = useMemo(
+    () => computeConstructorStandings(seasonRounds),
+    [seasonRounds]
+  );
 
   const seasonAccuracy =
     typeof evaluation?.avg_correct_out_of_3 === "number"
@@ -226,205 +200,153 @@ export default function Home() {
       : null;
 
   return (
-    <div className="max-w-[1500px] mx-auto pb-10">
-      <TopBar driversOnGrid={20} driversTotal={20} teamCount={10} />
-
-      <RaceFilmstrip
-        previous={prevRace}
-        next={nextRace}
-        upcoming={upcomingRace}
-        countdown={countdown}
-      />
+    <div className="max-w-[1400px] mx-auto pb-10">
+      {offSeason && season ? (
+        <SeasonReview
+          year={season}
+          driverChampion={standings[0] ?? null}
+          constructorChampion={constructors[0] ?? null}
+          next={
+            nextSeasonR1
+              ? `The ${season + 1} season opens on ${new Date(nextSeasonR1).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}.`
+              : `${season + 1} forecasts begin when the calendar is published.`
+          }
+        />
+      ) : (
+        <>
+          <ForecastHero />
+          <div className="h-8" />
+        <RaceFilmstrip
+          previous={prevRace}
+          next={nextRace}
+          upcoming={upcomingRace}
+          countdown={countdown}
+        />
+        </>
+      )}
 
       {/* Body: main column + right rail */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 mt-4">
-        <div className="min-w-0 flex flex-col gap-4">
-          {/* Season shape — every driver, podium in focus */}
-          <section className="card p-5 sm:p-6">
-            <SectionHeading
-              title="Season form"
-              meta={`Finishing position · ${seasonRounds.length} rounds`}
-              right={
-                <Link
-                  href="/results"
-                  className="text-[12px] text-fg-muted hover:text-fg transition-colors
-                             inline-flex items-center gap-1"
-                >
-                  All results <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              }
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-x-12 gap-y-12 mt-12">
+        {/* Season shape — every driver, podium in focus */}
+        <section className="rise min-w-0">
+          <SectionHeading
+            title="Season form"
+            meta={`${seasonRounds.length} rounds`}
+            right={
+              <Link
+                href="/results"
+                className="text-[14px] text-fg-muted hover:text-fg transition-colors
+                           inline-flex items-center gap-1 min-h-11"
+              >
+                All results <ChevronRight className="w-4 h-4" aria-hidden />
+              </Link>
+            }
+          />
+
+          {seasonRounds.length > 0 ? (
+            <SeasonForm
+              rounds={seasonRounds}
+              labels={roundLabels}
+              projection={Array.isArray(nextPicks) ? nextPicks.slice(0, 3) : undefined}
             />
-
-            {traceRounds.length > 0 ? (
-              <PositionTrace
-                rounds={traceRounds}
-                series={traceSeries}
-                projection={projectedNext}
-              />
-            ) : resultsLoading ? (
-              <Placeholder lines={5} />
-            ) : (
-              <EmptyState message="No completed rounds yet this season." />
-            )}
-          </section>
-
-          {/* Podium prediction cards */}
-          <section>
-            <SectionHeading title="Predicted podium" meta={nextRace.name} />
-
-            {podium.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {podium.map((p, idx) => {
-                  const d = resolveDriver(p.driver);
-                  return (
-                    <article
-                      key={p.driver}
-                      className="card card-interactive p-5 relative overflow-hidden"
-                    >
-                      {/* Team colour as a hairline at the top edge — identity
-                          without the accent-rail-on-a-rounded-card cliché. */}
-                      <span
-                        className="absolute top-0 left-5 right-5 h-[2px] rounded-full"
-                        style={{ backgroundColor: d?.color ?? "var(--color-line-strong)" }}
-                        aria-hidden
-                      />
-
-                      <div className="flex items-start gap-3 mb-4">
-                        <DriverAvatar driverKey={p.driver} size={44} ring />
-                        <div className="min-w-0 flex-1">
-                          <p className="label-xs mb-1">P{idx + 1}</p>
-                          <h3 className="h-card text-fg truncate">
-                            {d?.name ?? prettyName(p.driver)}
-                          </h3>
-                          <p
-                            className="text-[11px] truncate"
-                            style={{ color: d?.color ?? "var(--color-fg-muted)" }}
-                          >
-                            {d?.team ?? "—"}
-                          </p>
-                        </div>
-                        <Badge tone={idx === 0 ? "accent" : "neutral"}>
-                          {(p.prob * 100).toFixed(1)}%
-                        </Badge>
-                      </div>
-
-                      <div className="pt-4 border-t border-line">
-                        <p className="label-xs mb-2.5">Monte Carlo · 10k sims</p>
-                        <DotGrid
-                          probability={p.prob}
-                          label={`${d?.name ?? p.driver}: ${(p.prob * 100).toFixed(1)}% of simulations end on the podium`}
-                        />
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            ) : loading ? (
-              <div className="card p-6"><Placeholder lines={3} /></div>
-            ) : (
-              <div className="card p-6">
-                <EmptyState message="Prediction unavailable — the backend hasn't scored this round yet." />
-              </div>
-            )}
-          </section>
-        </div>
+          ) : resultsLoading ? (
+            <Placeholder lines={5} />
+          ) : (
+            <EmptyState message="No completed rounds yet this season." />
+          )}
+        </section>
 
         {/* Right rail */}
-        <aside className="flex flex-col gap-4 min-w-0">
-          <section className="card p-5">
+        <aside className="flex flex-col gap-10 min-w-0">
+          <section className="rise">
             <SectionHeading title="Standings" meta="Drivers" />
-            <div className="flex flex-col gap-2">
-              {standings.length === 0 && resultsLoading && <Placeholder lines={3} />}
+            {standings.length === 0 && resultsLoading && <Placeholder lines={3} />}
+            {standings.length === 0 && !resultsLoading && <EmptyState message="No points scored yet." />}
+            <ol className="divide-y divide-line border-y border-line empty:hidden">
               {/* Always show top 3 */}
               {(standingsExpanded ? standings : standings.slice(0, 3)).map((row, i) => {
                 const d = resolveDriver(row.driverId);
                 return (
-                  <div
-                    key={row.driverId}
-                    className="card-raised card-interactive flex items-center gap-3 p-3"
-                  >
-                    <span className="w-5 text-[13px] font-bold text-fg-subtle num shrink-0">
+                  <li key={row.driverId} className="flex items-center gap-3 py-3">
+                    <span className="w-6 font-display text-[22px] font-bold leading-none text-fg-muted num shrink-0">
                       {i + 1}
                     </span>
                     <DriverAvatar driverKey={row.driverId} size={36} ring />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-fg truncate">
+                      <p className="text-[14px] font-semibold text-fg truncate">
                         {d?.name ?? prettyName(row.driverId)}
                       </p>
-                      <p
-                        className="text-[11px] truncate"
-                        style={{ color: d?.color ?? "var(--color-fg-muted)" }}
-                      >
-                        {d?.team ?? "—"}
-                      </p>
+                      <p className="text-[12px] text-fg-muted truncate">{d?.team ?? "—"}</p>
                     </div>
-                    <span className="text-[15px] font-bold text-fg num shrink-0">
+                    <span className="font-display text-[26px] font-bold leading-none text-fg num shrink-0">
                       {row.points}
+                      <span className="sr-only"> points</span>
                     </span>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
             {/* Inline expand/collapse instead of navigating to a new page */}
             {standings.length > 3 && (
               <button
+                type="button"
+                aria-expanded={standingsExpanded}
                 onClick={() => setStandingsExpanded((v) => !v)}
-                className="mt-3 w-full h-10 rounded-[var(--radius-chip)] bg-ink-3
-                           hover:bg-ink-4 transition-colors text-[12px] font-semibold
-                           text-fg-muted hover:text-fg inline-flex items-center justify-center gap-1"
+                className="w-full min-h-11 text-[14px] font-semibold text-fg-muted hover:text-fg
+                           transition-colors inline-flex items-center justify-center gap-1"
               >
                 {standingsExpanded ? (
-                  <><ChevronUp className="w-3.5 h-3.5" /> Show less</>
+                  <><ChevronUp className="w-4 h-4" aria-hidden /> Show less</>
                 ) : (
-                  <><ChevronDown className="w-3.5 h-3.5" /> All {standings.length} drivers</>
+                  <><ChevronDown className="w-4 h-4" aria-hidden /> All {standings.length} drivers</>
                 )}
               </button>
             )}
           </section>
 
-          <section className="card p-5">
+          <section className="rise">
             <SectionHeading title="Constructors" />
-            <div className="flex flex-col gap-2">
-              {TOP_CONSTRUCTORS.map((t, i) => {
+            {constructors.length === 0 && resultsLoading && <Placeholder lines={3} />}
+            {constructors.length === 0 && !resultsLoading && <EmptyState message="No points scored yet." />}
+            <ol className="divide-y divide-line border-y border-line empty:hidden">
+              {constructors.slice(0, 3).map((t, i) => {
                 const logo = TEAM_LOGOS[t.name];
+                const color = resolveDriver(standings.find((s) => resolveDriver(s.driverId)?.team === t.name)?.driverId ?? "")?.color ?? "var(--color-fg-subtle)";
                 return (
-                  <div
-                    key={t.name}
-                    className="card-raised card-interactive flex items-center gap-3 p-3"
-                  >
-                    <span className="w-5 text-[13px] font-bold text-fg-subtle num shrink-0">
+                  <li key={t.constructorId} className="flex items-center gap-3 py-3">
+                    <span className="w-6 font-display text-[22px] font-bold leading-none text-fg-muted num shrink-0">
                       {i + 1}
                     </span>
                     <span
-                      className="w-1.5 h-8 rounded-full shrink-0"
-                      style={{ backgroundColor: t.color }}
+                      className="w-1 h-8 shrink-0"
+                      style={{ backgroundColor: color }}
                       aria-hidden
                     />
-                    <p className="text-[13px] font-semibold text-fg flex-1 truncate">
+                    <p className="text-[14px] font-semibold text-fg flex-1 truncate">
                       {t.name}
                     </p>
                     {logo && (
-                      <img
-                        src={logo}
-                        alt={`${t.name} logo`}
-                        className="w-7 h-7 object-contain opacity-60 group-hover:opacity-100 transition-opacity shrink-0"
-                      />
+                      <img src={logo} alt="" className="w-7 h-7 object-contain opacity-70 shrink-0" />
                     )}
-                    <span className="text-[15px] font-bold text-fg num shrink-0">
+                    <span className="font-display text-[26px] font-bold leading-none text-fg num shrink-0">
                       {t.points}
+                      <span className="sr-only"> points</span>
                     </span>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           </section>
 
-          <StatTile
-            label="Season accuracy"
-            value={seasonAccuracy != null ? `${seasonAccuracy.toFixed(2)}/3` : "—"}
-            sub="Podium slots correct per race"
-            accent
-          />
+          {seasonAccuracy != null && (
+            <section className="rise">
+              <h2 className="h-card">Season accuracy</h2>
+              <p className="mt-2 font-display text-[56px] font-extrabold leading-none num">
+                {seasonAccuracy.toFixed(2)}/3
+              </p>
+              <p className="mt-2 text-[14px] text-fg-muted">Podium slots correct per race</p>
+            </section>
+          )}
         </aside>
       </div>
     </div>

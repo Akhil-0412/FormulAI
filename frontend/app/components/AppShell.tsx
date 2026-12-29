@@ -1,6 +1,9 @@
+/// <reference types="react/canary" />
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, ViewTransition } from "react";
+import { usePathname } from "next/navigation";
+import { MotionConfig } from "framer-motion";
 import { ScrollContainerProvider } from "../lib/scrollContainer";
 
 /**
@@ -11,17 +14,27 @@ import { ScrollContainerProvider } from "../lib/scrollContainer";
  */
 export default function AppShell({ children }: { children: React.ReactNode }) {
     const mainRef = useRef<HTMLElement>(null);
+    const pathname = usePathname();
+
+    /* The router scrolls the window, which never moves here. */
+    useEffect(() => {
+        mainRef.current?.scrollTo(0, 0);
+    }, [pathname]);
 
     return (
         <ScrollContainerProvider containerRef={mainRef}>
-            <main
-                ref={mainRef}
-                className="h-full overflow-y-auto overflow-x-hidden p-3 lg:p-5"
-            >
-                {children}
-                {/* Clearance so the dock never covers the last row. */}
-                <div className="h-20" aria-hidden />
-            </main>
+            <MotionConfig reducedMotion="user">
+                <main
+                    id="main"
+                    ref={mainRef}
+                    className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 lg:p-8"
+                >
+                    <ViewTransition default="page">
+                        <div>{children}</div>
+                    </ViewTransition>
+                    <div className="h-10" aria-hidden />
+                </main>
+            </MotionConfig>
         </ScrollContainerProvider>
     );
 }

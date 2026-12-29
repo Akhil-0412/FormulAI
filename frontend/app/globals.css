@@ -11,26 +11,28 @@
 
 @theme {
   /* Surfaces — near-black, stepped by elevation, not opacity */
-  --color-ink-0: #000000;   /* page plane behind the app frame */
-  --color-ink-1: #070708;   /* app frame */
-  --color-ink-2: #0e0e10;   /* card */
-  --color-ink-3: #16161a;   /* raised card / chip */
-  --color-ink-4: #1e1e24;   /* hover, active chip */
+  --color-ink-0: #09090a;   /* page plane behind the app frame */
+  --color-ink-1: #0e0f10;   /* app frame */
+  --color-ink-2: #151618;   /* card */
+  --color-ink-3: #1d1f22;   /* raised card / chip */
+  --color-ink-4: #282b2f;   /* hover, active chip */
 
   /* Ink */
-  --color-fg:        #ffffff;
-  --color-fg-muted:  #9b9ba4;
-  --color-fg-subtle: #5f5f68;
+  --color-fg:        #f3f1ec;
+  --color-fg-muted:  #a5a49e;
+  --color-fg-subtle: #96958d;   /* 4.5:1 or better on every surface */
 
-  /* Accent — F1 red. Reserved for emphasis; not a background wash. */
-  --color-accent:      #e80020;
-  --color-accent-hot:  #ff2038;
+  /* Accent — F1 red. Reserved for emphasis; not a background wash.
+     Small red text uses accent-hot: accent alone is 3.6:1 on a card. */
+  --color-accent:      #e10600;
+  --color-accent-hot:  #ff3b30;
   --color-accent-dim:  #7a0616;
   --color-accent-wash: rgba(232, 0, 32, 0.12);
 
   /* Live / status. Deliberately few — a status colour must never
      read as "just another series colour". */
-  --color-live:    #ff2038;
+  --color-live:    #ff3b30;
+  --color-purple:  #b56cff;   /* timing-screen purple: fastest / model's top pick */
   --color-good:    #35d07f;
   --color-warn:    #ffb020;
   --color-neutral: #6f7480;
@@ -40,11 +42,14 @@
   --color-line-strong: rgba(255, 255, 255, 0.14);
 
   /* Radii — the reference is generously rounded; keep it consistent */
-  --radius-chip: 12px;
-  --radius-card: 18px;
-  --radius-frame: 28px;
+  --radius-chip: 4px;
+  --radius-card: 6px;
+  --radius-frame: 0px;
+}
 
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+@theme inline {
+  --font-display: var(--font-bignum), 'Arial Narrow', sans-serif;
+  --font-sans: var(--font-body), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
@@ -60,6 +65,7 @@ body {
 }
 
 body {
+  font-family: var(--font-body), system-ui, -apple-system, sans-serif;
   background: var(--color-ink-0);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
@@ -73,32 +79,82 @@ body {
    look like two products stapled together.
    ──────────────────────────────────────────────────────────── */
 
+.h-display,
+.h-section,
+.h-card {
+  font-family: var(--font-bignum), 'Arial Narrow', sans-serif;
+  text-transform: uppercase;
+}
+
 .h-display {
-  font-size: clamp(30px, 3.6vw, 46px);
-  line-height: 1.02;
-  letter-spacing: -0.03em;
-  font-weight: 700;
+  font-size: clamp(44px, 7vw, 104px);
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+  font-weight: 800;
+}
+
+.h-hero {
+  font-family: var(--font-bignum), 'Arial Narrow', sans-serif;
+  text-transform: uppercase;
+  font-size: clamp(60px, 13vw, 208px);
+  line-height: 0.82;
+  letter-spacing: -0.015em;
+  font-weight: 900;
 }
 
 .h-section {
-  font-size: clamp(22px, 2.1vw, 30px);
-  line-height: 1.1;
-  letter-spacing: -0.022em;
+  font-size: clamp(24px, 2.4vw, 34px);
+  line-height: 1;
+  letter-spacing: 0;
   font-weight: 700;
 }
 
 .h-card {
-  font-size: 15px;
-  letter-spacing: -0.01em;
-  font-weight: 650;
+  font-size: 19px;
+  line-height: 1.05;
+  font-weight: 700;
 }
 
 .label-xs {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-weight: 600;
-  color: var(--color-fg-subtle);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+  color: var(--color-fg-muted);
+}
+
+/* Kerb: the red/white stripe at the edge of every F1 corner, used as
+   the one structural rule in the system. */
+.kerb {
+  height: 6px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-accent) 0 14px,
+    #f3f1ec 14px 28px
+  );
+}
+
+.kerb-thin {
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-accent) 0 8px,
+    #f3f1ec 8px 16px
+  );
+}
+
+/* Timing-sheet table */
+.timing th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--color-line-strong);
+}
+.timing td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-line);
+  font-variant-numeric: tabular-nums;
 }
 
 .num {
@@ -149,53 +205,6 @@ body {
   background: var(--color-accent);
   color: #fff;
   border-color: var(--color-accent-hot);
-}
-
-/* ── Navigation dock ─────────────────────────────────────────
-   Idle it recedes into the page; pointer contact or keyboard focus
-   brings it forward; scrolling pushes it further back.
-
-   Hover/focus are CSS rather than React state on purpose — `:hover`
-   is driven by the browser's own hit testing, so it can't get out of
-   sync with the pointer the way an onMouseEnter/onMouseLeave pair can
-   (a leave event lost to a re-render leaves the dock stuck lit).
-   React only owns the scroll state, which has no CSS equivalent.
-   ──────────────────────────────────────────────────────────── */
-
-/* Values are written directly rather than routed through custom
-   properties. An unregistered custom property doesn't reliably
-   invalidate a declaration that consumes it via var(), so the opacity
-   silently kept its old computed value while --dock-opacity updated,
-   and backdrop-filter: blur(var(…)) went invalid-at-computed-value-time
-   and fell back to `none`. */
-
-.dock {
-  transform-origin: bottom center;
-  transform: translateX(-50%) translateY(0) scale(1);
-  /* The GlassSurface component handles the background, refraction and borders. */
-  transition:
-    transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-/* Resting state: a little smaller and tucked slightly above its full
-   position, so it keeps a presence without competing with the page.
-   Hover/focus is applied as a separate rule below so it always wins,
-   regardless of source order. */
-.dock[data-expanded="false"] {
-  transform: translateX(-50%) translateY(-6px) scale(0.82);
-}
-
-.dock:hover,
-.dock:focus-within {
-  transform: translateX(-50%) translateY(0) scale(1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dock,
-  .dock[data-expanded="false"] {
-    transform: translateX(-50%) translateY(0) scale(1);
-    transition: none;
-  }
 }
 
 /* ── Live indicator ──────────────────────────────────────── */
@@ -254,17 +263,6 @@ body {
   animation-delay: 1.2s;
 }
 
-@keyframes race-marker-glow {
-  0%, 100% { opacity: 0.10; }
-  50%      { opacity: 0.32; }
-}
-
-.race-marker-glow {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: race-marker-glow 2.4s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .live-dot { animation: none; }
 
@@ -272,7 +270,6 @@ body {
      park these mid-keyframe at scale(2.4)/opacity 0, leaving the
      marker ringed by an invisible-but-oversized halo. */
   .race-marker-ping { animation: none; opacity: 0.5; }
-  .race-marker-glow { animation: none; opacity: 0.2; }
 
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -317,4 +314,153 @@ body {
   outline: 2px solid var(--color-accent-hot);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* ── Champions moment (SeasonReview) ─────────────────────── */
+@keyframes flag-wipe {
+  from { transform: translateX(0); }
+  to   { transform: translateX(101%); }
+}
+@keyframes name-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.champ-name { position: relative; display: inline-block; overflow: hidden; }
+.champ-name > .champ-text { animation: name-in 0.01s linear 0.35s both; }
+.champ-flag {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    conic-gradient(#f5f1e8 25%, #0b0b0c 0 50%, #f5f1e8 0 75%, #0b0b0c 0) 0 0 / 0.5em 0.5em;
+  animation: flag-wipe 0.9s cubic-bezier(0.7, 0, 0.2, 1) 0.3s both;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .champ-flag { display: none; }
+  .champ-name > .champ-text { animation: none; }
+}
+
+/* ── Motion ──────────────────────────────────────────────────
+   Three ideas only: a title that tightens as it lands, sections that
+   rise as they scroll in, and pages that cross-fade. Each one ends in
+   its natural state, so nothing is hidden if the animation never runs.
+   ──────────────────────────────────────────────────────────── */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes title-in {
+    from { opacity: 0; letter-spacing: 0.06em; transform: translateY(0.12em); }
+  }
+  .title-in { animation: title-in 0.7s var(--ease-out) both; }
+
+  @supports (animation-timeline: view()) {
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(28px); }
+    }
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+
+  ::view-transition-old(.page) { animation: 0.14s ease both page-out; }
+  ::view-transition-new(.page) { animation: 0.32s var(--ease-out) both page-in; }
+  @keyframes page-out { to { opacity: 0; } }
+  @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+/* ── Fluid backdrop ──────────────────────────────────────────
+   Faded on every side so it has no visible edge, and darkened on the
+   left where the headline sits so text keeps its contrast.
+   ──────────────────────────────────────────────────────────── */
+.fluid-mask {
+  background: radial-gradient(60% 80% at 78% 40%, color-mix(in srgb, var(--fluid) 30%, transparent), transparent);
+  mask-image:
+    linear-gradient(90deg, rgb(0 0 0 / 0.3), #000 60%),
+    linear-gradient(#000 60%, transparent);
+  mask-composite: intersect;
+}
+
+/* ── Call gantry ─────────────────────────────────────────── */
+.gantry {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(26px, 1fr));
+  gap: 14px 2px;
+}
+.gantry-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 2px 6px;
+  border-radius: var(--radius-chip);
+  transition: background-color 0.15s ease;
+}
+.gantry-col[aria-pressed="true"] { background: var(--color-ink-4); }
+.lamp {
+  width: min(22px, 80%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--color-fg-subtle);
+}
+.lamp[data-lit="true"] {
+  border-color: var(--color-accent-hot);
+  background: radial-gradient(circle at 40% 35%, #ff8a80, var(--color-accent-hot) 45%, var(--color-accent));
+  box-shadow: 0 0 14px rgb(255 59 48 / 0.45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes lamp-on {
+    from { background: transparent; border-color: var(--color-fg-subtle); box-shadow: none; }
+  }
+  .lamp[data-lit="true"] { animation: lamp-on 0.25s ease-out both; }
+}
+
+/* ── Command menu ────────────────────────────────────────── */
+.command {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(620px, calc(100dvh - 48px));
+  margin: 8dvh auto auto;
+  padding: 0;
+  color: var(--color-fg);
+  background: var(--color-ink-2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-card);
+}
+.command::backdrop { background: rgb(0 0 0 / 0.7); }
+
+/* ── Every finish grid (SeasonForm) ────────────────────────────── */
+.finish-grid {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.finish-grid td {
+  height: 30px;
+  min-width: 26px;
+  border-radius: 3px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-fg-subtle);
+}
+.finish-grid th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  height: 30px;
+  background: var(--color-ink-0);
+}
+
+.finish-grid button { min-height: 30px; }
+@media (pointer: coarse) {
+  .finish-grid button { min-height: 44px; }
 }

@@ -32,25 +32,10 @@ export type RaceResult = {
 
 type Verdict = "exact" | "podium" | "missed";
 
-const MEDAL: Record<number, { color: string; label: string }> = {
-    1: { color: "#facc15", label: "P1" },
-    2: { color: "#d1d5db", label: "P2" },
-    3: { color: "#d97706", label: "P3" },
-};
-
 const VERDICT_STYLE: Record<Verdict, { text: string; className: string }> = {
-    exact: {
-        text: "Called exactly",
-        className: "text-good border-good/30 bg-good/10",
-    },
-    podium: {
-        text: "Podium, wrong step",
-        className: "text-warn border-warn/30 bg-warn/10",
-    },
-    missed: {
-        text: "Not predicted",
-        className: "text-accent-hot border-accent-hot/30 bg-accent-hot/10",
-    },
+    exact: { text: "Called exactly", className: "text-good" },
+    podium: { text: "Podium, wrong step", className: "text-warn" },
+    missed: { text: "Not predicted", className: "text-accent-hot" },
 };
 
 const pct = (p: number | undefined) =>
@@ -63,10 +48,13 @@ const finishLabel = (index: number) =>
 export default function RaceDossier({
     location,
     result,
+    takeFocus,
     onClose,
 }: {
     location: RaceMapLocation;
     result: RaceResult;
+    /** Move focus here on open: only when the dossier covers the map controls. */
+    takeFocus: boolean;
     onClose: () => void;
 }) {
     // Bars are scaled against the strongest call of this race, not against
@@ -81,13 +69,7 @@ export default function RaceDossier({
     const circuit = CIRCUITS.find((c) => c.slug === location.slug);
 
     const accuracy =
-        result.correct === 3
-            ? "text-good border-good/30 bg-good/10"
-            : result.correct === 2
-            ? "text-warn border-warn/30 bg-warn/10"
-            : result.correct === 1
-            ? "text-[#60a5fa] border-[#60a5fa]/30 bg-[#60a5fa]/10"
-            : "text-accent-hot border-accent-hot/30 bg-accent-hot/10";
+        result.correct === 3 ? "text-good" : result.correct === 2 ? "text-warn" : result.correct === 1 ? "text-fg" : "text-accent-hot";
 
     return (
         <div className="flex flex-col h-full">
@@ -95,7 +77,7 @@ export default function RaceDossier({
             <div className="shrink-0 px-5 pt-5 pb-4 border-b border-line">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <p className="label-xs">
+                        <p className="text-[13px] text-fg-muted">
                             {location.round != null && `Round ${location.round} · `}
                             {location.date &&
                                 new Date(location.date).toLocaleDateString("en-GB", {
@@ -106,15 +88,16 @@ export default function RaceDossier({
                         <h3 className="h-section text-fg mt-1 truncate">
                             {location.locality}
                         </h3>
-                        <p className="text-[13px] text-fg-muted truncate">
+                        <p className="text-[14px] text-fg-muted truncate">
                             {location.name}
                         </p>
                     </div>
                     <button
                         type="button"
+                        autoFocus={takeFocus}
                         onClick={onClose}
                         aria-label="Back to the map"
-                        className="shrink-0 grid place-items-center w-8 h-8
+                        className="shrink-0 grid place-items-center w-11 h-11
                                    rounded-[var(--radius-chip)] border border-line
                                    text-fg-muted hover:text-fg hover:bg-ink-4
                                    transition-colors"
@@ -123,18 +106,13 @@ export default function RaceDossier({
                     </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 mt-3">
-                    <span
-                        className={`px-2.5 py-1 rounded-full border text-[10px] font-black
-                                    uppercase tracking-[0.14em] ${accuracy}`}
-                    >
-                        {result.correct}/3 called
-                    </span>
-                    <span className="px-2.5 py-1 rounded-full border border-line
-                                     text-[10px] font-black uppercase tracking-[0.14em]
-                                     text-fg-muted">
-                        Brier {result.brierScore.toFixed(3)}
-                    </span>
+                <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 mt-3">
+                    <p className={`font-display text-[32px] font-bold leading-none num ${accuracy}`}>
+                        {result.correct}/3 <span className="text-[18px]">called</span>
+                    </p>
+                    <p className="text-[14px] text-fg-muted num">
+                        Brier score {result.brierScore.toFixed(3)} (lower is better)
+                    </p>
                 </div>
             </div>
 
@@ -147,10 +125,9 @@ export default function RaceDossier({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ duration: 0.3 }}
-                        className="rounded-[var(--radius-chip)] border border-line
-                                   bg-ink-1 px-4 py-3"
+                        className="border-b border-line pb-3"
                     >
-                        <p className="label-xs mb-2">Circuit layout</p>
+                        <p className="text-[13px] text-fg-muted mb-2">Circuit layout</p>
                         <img
                             src={circuit.img}
                             alt={`${circuit.name} layout`}
@@ -191,8 +168,8 @@ export default function RaceDossier({
                 })}
 
                 {/* ── The model's own call, for reference ─────────── */}
-                <div className="mt-1 rounded-[var(--radius-chip)] border border-line bg-ink-1 p-4">
-                    <p className="label-xs mb-3">What the model predicted</p>
+                <div className="pt-1">
+                    <h4 className="h-card text-purple mb-3">What the model predicted</h4>
                     <div className="flex flex-col gap-2">
                         {result.predicted.slice(0, 3).map((driverId, i) => {
                             const finish = result.actual.indexOf(driverId);
@@ -205,15 +182,15 @@ export default function RaceDossier({
                                     key={`${driverId}-pred-${i}`}
                                     className="flex items-center gap-2.5"
                                 >
-                                    <span className="label-xs w-5 shrink-0">
+                                    <span className="text-[13px] text-fg-muted w-6 shrink-0 num">
                                         P{i + 1}
                                     </span>
                                     <DriverAvatar driverKey={driverId} size={24} />
-                                    <span className="text-[13px] font-semibold text-fg truncate flex-1 min-w-0">
+                                    <span className="text-[14px] font-semibold text-fg truncate flex-1 min-w-0">
                                         {driver?.name ?? prettyName(driverId)}
                                     </span>
                                     <span
-                                        className={`flex items-center gap-1 text-[11px] font-bold shrink-0 ${
+                                        className={`flex items-center gap-1 text-[13px] font-semibold shrink-0 ${
                                             exact
                                                 ? "text-good"
                                                 : onPodium
@@ -272,7 +249,6 @@ function PodiumStep({
     modelPickFinish: number;
 }) {
     const position = slot + 1;
-    const medal = MEDAL[position];
     const driver = resolveDriver(driverId);
     const logo = driver ? TEAM_LOGOS[driver.team] : undefined;
     const style = VERDICT_STYLE[verdict];
@@ -282,17 +258,11 @@ function PodiumStep({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 * slot, duration: 0.28, ease: "easeOut" }}
-            className="rounded-[var(--radius-chip)] border border-line bg-ink-1 overflow-hidden"
+            className="border-b border-line pb-3"
         >
-            <div className="flex items-center gap-3 p-3.5">
-                {/* Position badge in medal colour — a podium step should read
-                    as 1st/2nd/3rd before it reads as anything else. */}
-                <span
-                    className="grid place-items-center w-7 h-7 rounded-full shrink-0
-                               text-[12px] font-black text-ink-0"
-                    style={{ backgroundColor: medal.color }}
-                >
-                    {position}
+            <div className="flex items-center gap-3">
+                <span className="w-6 shrink-0 font-display text-[28px] font-bold leading-none text-fg num">
+                    <span className="sr-only">Finished P</span>{position}
                 </span>
 
                 <DriverAvatar driverKey={driverId} size={44} ring />
@@ -310,37 +280,30 @@ function PodiumStep({
                                 className="h-3 object-contain brightness-0 invert opacity-50"
                             />
                         )}
-                        <span className="label-xs truncate">
+                        <span className="text-[13px] text-fg-muted truncate">
                             {driver?.team ?? "—"}
                         </span>
                     </span>
+                    <span className={`block mt-0.5 text-[13px] font-semibold ${style.className}`}>
+                        {style.text}
+                    </span>
                 </div>
-
-                <span
-                    className={`shrink-0 px-2 py-1 rounded-full border text-[9px]
-                                font-black uppercase tracking-[0.12em] ${style.className}`}
-                >
-                    {style.text}
-                </span>
             </div>
 
             {/* Model confidence in the driver who actually finished here. */}
-            <div className="px-3.5 pb-3">
-                <div className="flex items-center justify-between mb-1.5">
-                    <span className="label-xs">Model gave them</span>
-                    <span className="text-[12px] font-mono font-bold text-fg num">
+            <div className="mt-2.5">
+                <div className="flex items-center justify-between gap-3 mb-1.5">
+                    <span className="text-[13px] text-fg-muted">Model&apos;s podium probability</span>
+                    <span className="text-[14px] font-bold text-fg num">
                         {pct(probability)}
                     </span>
                 </div>
                 <div className="h-1.5 rounded-full bg-ink-4 overflow-hidden">
                     <motion.div
-                        className="h-full rounded-full"
-                        style={{ backgroundColor: medal.color }}
-                        initial={{ width: 0 }}
-                        animate={{
-                            width: `${Math.min(100, ((probability ?? 0) / peak) * 100)}%`,
-                        }}
-                        transition={{ duration: 0.5, delay: 0.1 + 0.05 * slot, ease: "easeOut" }}
+                        className="h-full w-full rounded-full bg-purple origin-left"
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: Math.min(1, (probability ?? 0) / peak) }}
+                        transition={{ duration: 0.35, delay: 0.05 * slot, ease: "easeOut" }}
                     />
                 </div>
             </div>
@@ -348,16 +311,15 @@ function PodiumStep({
             {/* The correction: what the model had on this step instead, and
                 where that driver really came home. */}
             {modelPick && (
-                <div className="flex items-center gap-2.5 px-3.5 py-2.5
-                                border-t border-line bg-ink-2">
+                <div className="flex items-start gap-2.5 mt-3">
                     <DriverAvatar driverKey={modelPick} size={22} />
-                    <p className="text-[11px] text-fg-muted leading-snug flex-1 min-w-0">
+                    <p className="text-[13px] text-fg-muted leading-snug flex-1 min-w-0">
                         Model put{" "}
                         <span className="font-bold text-fg">
                             {resolveDriver(modelPick)?.name ?? prettyName(modelPick)}
                         </span>{" "}
                         on P{position} at{" "}
-                        <span className="font-mono font-bold text-fg num">
+                        <span className="font-bold text-fg num">
                             {pct(modelPickProbability)}
                         </span>{" "}
                         — {finishLabel(modelPickFinish)}.

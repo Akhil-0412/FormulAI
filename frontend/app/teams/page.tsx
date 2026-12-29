@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGroup } from "framer-motion";
+import PageHeader from "../components/PageHeader";
 import TeamCard from "./TeamCard";
 import { TEAM_LOGOS, TEAM_CARS, TEAM_COLORS } from "../constants/drivers";
 
@@ -44,25 +44,13 @@ export default function TeamsPage() {
 
     return (
         <div className="max-w-[1500px] mx-auto pb-10">
-            <div className="mb-6">
-                <h1 className="h-display text-fg mb-2">Constructors</h1>
-                <p className="label-xs">2026 grid — team statistics and lineups</p>
-            </div>
+            <PageHeader title="Teams" lead="Every team on the 2026 grid, with its car, drivers and history." />
 
-            {/* LayoutGroup batches every card's layout animation into one
-                synchronized measurement/animation pass. Without it, each
-                motion.div's `layout` prop still works individually, but 11
-                siblings all changing position in the same commit isn't
-                guaranteed to resolve as one coordinated motion — which is
-                what read as "neighbours snap, then only the clicked card
-                animates". Grouping them fixes that. */}
-            <LayoutGroup>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 auto-rows-min">
-                    {teams.map((team) => (
-                        <TeamCard key={team.name} team={team} />
-                    ))}
-                </div>
-            </LayoutGroup>
+            <div className="grid items-start gap-x-12 gap-y-14 lg:grid-cols-2">
+                {teams.map((team) => (
+                    <TeamCard key={team.name} team={team} />
+                ))}
+            </div>
         </div>
     );
 }

@@ -327,6 +327,18 @@ def _asof(target: pd.DataFrame, state: pd.DataFrame, by: list[str], cols: list[s
     return merged.set_index("_row")[cols]
 
 
+_FORM_COLS = ["d_finish_ewm", "d_points_ewm", "d_podium_ewm", "d_win_ewm", "d_grid_ewm",
+              "d_gain_ewm", "d_dnf_ewm", "d_vs_teammate_ewm", "d_last_finish",
+              "t_finish_ewm", "t_best_finish_ewm", "t_points_ewm", "t_grid_ewm", "t_dnf_ewm"]
+
+
+def _fill_form_priors(tgt: pd.DataFrame, mask: pd.Series) -> None:
+    """In place: NaN form of the masked rows -> the median of their own race."""
+    for col in _FORM_COLS:
+        median = tgt.groupby("race_id")[col].transform("median")
+        tgt.loc[mask, col] = tgt.loc[mask, col].fillna(median[mask])
+
+
 def build_features(
     entries: pd.DataFrame,
     extra_quali: pd.DataFrame | None = None,
@@ -402,6 +414,12 @@ def build_features(
     for col in ("d_races", "d_season_pts", "d_season_podiums", "d_season_races",
                 "d_circuit_n", "t_season_pts", "t_season_races"):
         tgt[col] = tgt[col].fillna(0.0)
+
+    # A rookie, a new constructor or a team-less entry has no history: for an
+    # upcoming race only, give them the field's median form instead of NaN, so
+    # the field ranks stay defined. (Training rows keep NaN, which the models
+    # already handle.)
+    _fill_form_priors(tgt, tgt["race_id"].isin(missing))
 
     # ── qualifying (this race) ───────────────────────────────────────
     q = st["tables"]["quali"]

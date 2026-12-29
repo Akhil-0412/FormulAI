@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -38,11 +39,12 @@ from api.schemas import (
 import json
 import pandas as pd
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
 
 class ChatRequest(BaseModel):
     message: str
+    thread_id: Optional[str] = Field(default=None, max_length=64)  # one per conversation
 
 class ChatResponse(BaseModel):
     text_response: str
@@ -1096,11 +1098,10 @@ def parc_ferme_chat(request: ChatRequest):
     Agentic RAG Endpoint for ParcFermé AI using LangGraph.
     Returns structured JSON according to the F1 Strategic Intelligence Engine spec.
     """
-    import traceback
     try:
         from api.chatbot.agent import chat_with_agent
         
-        res = chat_with_agent(request.message, thread_id="default_thread")
+        res = chat_with_agent(request.message, thread_id=request.thread_id or uuid.uuid4().hex)
         
         return ChatResponse(
             text_response=res.get("text_response", ""),
@@ -1108,11 +1109,11 @@ def parc_ferme_chat(request: ChatRequest):
             visualizations=res.get("visualizations", []),
             tables=res.get("tables", [])
         )
-    except Exception as e:
-        error_trace = traceback.format_exc()
+    except Exception:
+        logger.exception("Chat request failed")
         return ChatResponse(
-            text_response=f"⚠️ FATAL BACKEND CRASH:\n```\n{error_trace}\n```",
-            metadata={"timestamp": "ERROR", "session": "DEBUG_TRACE", "entities": []},
+            text_response="The assistant hit a problem and could not answer. Try again in a minute.",
+            metadata={"timestamp": "ERROR", "session": "Error", "entities": []},
             visualizations=[],
             tables=[]
         )

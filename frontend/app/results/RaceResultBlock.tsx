@@ -1,96 +1,76 @@
 import Image from 'next/image';
-import { Calendar, MapPin, AlignLeft } from "lucide-react";
-import { TEAM_THEMES } from '../constants/themes';
-import { RaceResult } from './data';
+import { TEAM_COLORS, TEAM_LOGOS } from '../constants/drivers';
+import DriverAvatar from '../components/ui/DriverAvatar';
+import { RaceResult, PodiumFinish, registryTeam } from './data';
 
-const PODIUM_COLORS = {
-    1: { name: "Gold", hex: "#FFD700", glow: "group-hover:shadow-[0_0_30px_rgba(255,215,0,0.6)]", border: "border-t-[#FFD700]", dropShadow: "group-hover:drop-shadow-[0_0_20px_rgba(255,215,0,0.8)]" },
-    2: { name: "Silver", hex: "#C0C0C0", glow: "group-hover:shadow-[0_0_30px_rgba(192,192,192,0.6)]", border: "border-t-[#C0C0C0]", dropShadow: "group-hover:drop-shadow-[0_0_20px_rgba(192,192,192,0.8)]" },
-    3: { name: "Bronze", hex: "#CD7F32", glow: "group-hover:shadow-[0_0_30px_rgba(205,127,50,0.6)]", border: "border-t-[#CD7F32]", dropShadow: "group-hover:drop-shadow-[0_0_20px_rgba(205,127,50,0.8)]" },
+const Team = ({ team }: { team: string }) => {
+    const logo = TEAM_LOGOS[registryTeam(team)];
+    return (
+        <span className="flex items-center gap-2 text-[14px] text-fg-muted">
+            <span className="w-1 h-4 shrink-0" style={{ backgroundColor: TEAM_COLORS[registryTeam(team)] }} aria-hidden />
+            {logo && <Image src={logo} alt="" width={20} height={20} className="w-5 h-5 object-contain" unoptimized />}
+            {team}
+        </span>
+    );
 };
 
-export interface ProcessedRaceResult extends RaceResult {
-    images?: Record<number, string | null>;
-    logos?: Record<number, string | null>;
-}
+const Position = ({ finish, className }: { finish: PodiumFinish; className: string }) => (
+    <span className={`font-display font-extrabold leading-none num ${className}`}>
+        <span className="sr-only">Position </span>{finish.pos}
+    </span>
+);
 
 export const RaceResultBlock = ({
     result,
     isHistorical = false,
 }: {
-    result: ProcessedRaceResult,
+    result: RaceResult,
     isHistorical?: boolean,
-}) => (
-    <div className="flex flex-col gap-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between px-4 pb-2 border-b border-white/10">
-            <div>
-                <h2 className={`font-black text-white italic tracking-tighter uppercase ${isHistorical ? 'text-2xl opacity-90' : 'text-3xl'}`}>{result.race}</h2>
-                <div className="flex items-center gap-4 text-f1-muted mt-1">
-                    <span className="flex items-center gap-1"><Calendar className="w-4 h-4" /> {result.date}</span>
-                    <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {result.location}</span>
+}) => {
+    const [winner, ...others] = result.podium;
+    const Heading = isHistorical ? 'h3' : 'h2';
+
+    return (
+        <article className="rise border-t border-line py-8 lg:py-10">
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                <div>
+                    <Heading className={isHistorical ? 'h-card' : 'h-section'}>{result.race}</Heading>
+                    <p className="mt-2 text-[14px] text-fg-muted">{result.date} · {result.location}</p>
                 </div>
+                {/* No classification view exists yet, so the button says so. */}
+                <button type="button" disabled className="min-h-11 text-[14px] text-fg-subtle cursor-not-allowed">
+                    Full classification not available yet
+                </button>
             </div>
 
-            <button className="flex items-center gap-2 px-4 py-2 mt-4 md:mt-0 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-colors text-f1-muted font-bold text-sm tracking-widest uppercase group-button">
-                <AlignLeft className="w-4 h-4" /> View Full Classification
-            </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {result.podium.map((p) => {
-                const theme = TEAM_THEMES[p.team] || { primary: "#FFFFFF" };
-                const podiumClass = PODIUM_COLORS[p.pos as keyof typeof PODIUM_COLORS];
-                const imgPath = result.images?.[p.pos] || null;
-                const logoPath = result.logos?.[p.pos] || null;
-
-                return (
-                    <div
-                        key={p.pos}
-                        className={`glass-panel overflow-hidden flex flex-col items-center group transition-all duration-500 hover:translate-y-[-8px] border-t-4 ${podiumClass.border}`}
-                    >
-                        <div className="relative w-full h-[320px] bg-gradient-to-t from-f1-navy via-transparent to-transparent overflow-hidden">
-                            <div className="absolute top-4 left-6 text-7xl font-black text-white/5 italic pointer-events-none transition-colors duration-500" style={{ color: `color-mix(in srgb, ${podiumClass.hex} 10%, transparent)` }}>
-                                P{p.pos}
-                            </div>
-
-                            <div className="absolute inset-0 flex items-end justify-center">
-                                {imgPath ? (
-                                    <div className="relative w-full h-full transform transition-transform duration-700 group-hover:scale-110">
-                                        <div className={`absolute inset-0 transition-opacity duration-500 opacity-0 group-hover:opacity-100 mix-blend-screen pointer-events-none`} />
-                                        <Image
-                                            src={imgPath}
-                                            alt={p.driver}
-                                            fill
-                                            className={`object-cover object-top filter grayscale-[0.2] transition-all duration-500 group-hover:grayscale-0 ${podiumClass.dropShadow}`}
-                                            unoptimized
-                                        />
-                                    </div>
-                                ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-white/10 text-6xl">👤</div>
-                                )}
-                            </div>
-
-                            <div className={`absolute top-6 right-6 w-10 h-10 rounded-lg flex items-center justify-center font-black shadow-xl text-f1-navy transition-colors`} style={{ backgroundColor: podiumClass.hex }}>
-                                {p.pos}
-                            </div>
-                        </div>
-
-                        <div className="w-full p-6 text-center bg-white/5 border-t border-white/5 relative z-10 backdrop-blur-xl">
-                            <h3 className="text-2xl font-black text-white italic tracking-tight uppercase group-hover:scale-105 transition-transform" style={{ textShadow: `0 0 10px ${podiumClass.hex}80` }}>{p.driver}</h3>
-                            <div className="flex items-center justify-center gap-3 mt-2">
-                                {logoPath ? (
-                                    <div className="relative w-6 h-6">
-                                        <Image src={logoPath} alt={p.team} fill className="object-contain" unoptimized />
-                                    </div>
-                                ) : (
-                                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: theme.primary }} />
-                                )}
-                                <p className="text-xs font-bold text-f1-muted tracking-widest uppercase">{p.team}</p>
-                            </div>
+            <ol className="mt-4 grid gap-x-10 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:items-center">
+                <li className="flex flex-col sm:flex-row items-start sm:items-center gap-x-6 gap-y-4 py-4">
+                    <DriverAvatar driverKey={winner.driver.split(' ').pop()!} size={isHistorical ? 136 : 176} />
+                    <div className="min-w-0 flex items-start gap-4 sm:block">
+                        <Position finish={winner} className="block text-[72px]" />
+                        <div className="min-w-0">
+                        <p className={`mt-1 mb-3 font-display font-extrabold uppercase leading-[0.9] ${isHistorical ? 'text-[36px]' : 'text-[44px] lg:text-[60px]'}`}>
+                            {winner.driver}
+                        </p>
+                        <Team team={winner.team} />
                         </div>
                     </div>
-                );
-            })}
-        </div>
-    </div>
-);
+                </li>
+                <li>
+                    <ol className="divide-y divide-line border-t border-line md:border-t-0">
+                        {others.map((p) => (
+                            <li key={p.pos} className="flex items-center gap-4 py-4">
+                                <Position finish={p} className="w-6 text-[36px] text-fg-muted" />
+                                <DriverAvatar driverKey={p.driver.split(' ').pop()!} size={64} />
+                                <div className="min-w-0">
+                                    <p className="h-card mb-1.5">{p.driver}</p>
+                                    <Team team={p.team} />
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                </li>
+            </ol>
+        </article>
+    );
+};

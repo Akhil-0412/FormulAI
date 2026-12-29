@@ -663,11 +663,6 @@ function MapSurface({
                                                             stroke={color}
                                                             strokeWidth={1.5}
                                                         />
-                                                        <circle
-                                                            className="race-marker-glow"
-                                                            r={9}
-                                                            fill={color}
-                                                        />
                                                     </>
                                                 ) : (
                                                     isSelected && (
@@ -696,9 +691,6 @@ function MapSurface({
                                                     fill={color}
                                                     stroke="var(--color-ink-0)"
                                                     strokeWidth={1.25}
-                                                    style={{
-                                                        filter: `drop-shadow(0 0 6px ${color})`,
-                                                    }}
                                                 />
                                             </g>
                                         );
@@ -715,7 +707,7 @@ function MapSurface({
                 <div
                     className="absolute z-20 pointer-events-none max-w-[220px]
                                rounded-[var(--radius-chip)] border border-line-strong
-                               bg-ink-1/95 backdrop-blur-md px-3 py-2 shadow-2xl"
+                               bg-ink-1 px-3 py-2"
                     style={tooltipStyle}
                 >
                     {hovered.kind === "location" ? (
@@ -723,7 +715,7 @@ function MapSurface({
                             <p className="text-[13px] font-bold text-fg leading-tight">
                                 {hovered.location.locality}
                             </p>
-                            <p className="text-[11px] text-fg-muted leading-snug mt-0.5">
+                            <p className="text-[12px] text-fg-muted leading-snug mt-0.5">
                                 {hovered.location.name}
                             </p>
                             <p className="label-xs mt-1.5 flex items-center gap-1.5">
@@ -741,7 +733,7 @@ function MapSurface({
                                     ` · ${MONTH_DAY(hovered.location.date)}`}
                             </p>
                             {hovered.location.note && (
-                                <p className="text-[11px] text-fg-subtle mt-1">
+                                <p className="text-[12px] text-fg-subtle mt-1">
                                     {hovered.location.note}
                                 </p>
                             )}
@@ -759,7 +751,7 @@ function MapSurface({
                 <div
                     className="absolute top-3 left-3 z-10 flex flex-wrap gap-x-3 gap-y-1.5
                                rounded-[var(--radius-chip)] border border-line
-                               bg-ink-1/80 backdrop-blur-md px-2.5 py-2 pointer-events-none"
+                               bg-ink-1 px-2.5 py-2 pointer-events-none"
                 >
                     {(["next", "upcoming", "completed"] as RaceMapStatus[]).map(
                         (status) => (
@@ -768,7 +760,6 @@ function MapSurface({
                                     className="w-2 h-2 rounded-full"
                                     style={{
                                         backgroundColor: STATUS_COLOR[status],
-                                        boxShadow: `0 0 8px ${STATUS_COLOR[status]}`,
                                     }}
                                 />
                                 <span className="label-xs">{STATUS_LABEL[status]}</span>
@@ -811,8 +802,8 @@ function MapButton({
             aria-label={label}
             title={label}
             onClick={onClick}
-            className="grid place-items-center w-8 h-8 rounded-[var(--radius-chip)]
-                       border border-line bg-ink-1/85 backdrop-blur-md
+            className="grid place-items-center w-11 h-11 rounded-[var(--radius-chip)]
+                       border border-line bg-ink-1
                        text-fg-muted hover:text-fg hover:bg-ink-3
                        transition-colors"
         >

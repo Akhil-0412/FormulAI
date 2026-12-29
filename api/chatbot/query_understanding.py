@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import logging
+from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -184,6 +185,11 @@ INTENT_PATTERNS = {
         r"\blap.?time\b", r"\bsector\b", r"\bthrottle\b", r"\bgear\b",
         r"\btire\b", r"\btyre\b", r"\bdegradation\b",
     ],
+    "forecast": [
+        r"\bpredict", r"\bforecast", r"\b(?:chances?|odds|probability|likely)\b",
+        r"\b(?:will|could|can|going to)\b.*\b(?:win|beat|podium|champions?)\b",
+        r"\bnext (?:race|season|year|champion|grand prix|gp)\b", r"\bwhat if\b",
+    ],
     "driver_info": [
         r"\btell me about\b", r"\bwho is\b", r"\bstats\b", r"\bcareer\b",
         r"\bwins\b", r"\bpoles\b", r"\bprofile\b", r"\binfo\b",
@@ -235,15 +241,22 @@ def detect_intent(prompt: str) -> str:
         hits = sum(1 for p in patterns if re.search(p, lower))
         if hits:
             scores[intent] = hits
-    if not scores:
-        return "general"
-
     # Special rule: if BOTH telemetry and compare_drivers matched,
     # telemetry is the more specific intent — always prefer it.
     if "telemetry" in scores and "compare_drivers" in scores:
         return "telemetry"
 
+    # A question about the future is a forecast whatever else it mentions
+    # ("compare their title chances"), except where the future is incidental
+    # ("where is the next race?").
+    future_year = any(int(y) > date.today().year for y in re.findall(r"\b20\d\d\b", lower))
+    asks_forecast = bool(scores.pop("forecast", 0)) or future_year
+    if asks_forecast and not scores.keys() & {"telemetry", "event_location", "regulations"}:
+        return "forecast"
+
     # When multiple intents match with the same hit count, use priority
+    if not scores:
+        return "general"
     max_hits = max(scores.values())
     tied = [k for k, v in scores.items() if v == max_hits]
     if len(tied) == 1:
@@ -331,7 +344,7 @@ def extract_entities_local(prompt: str) -> Dict[str, Any]:
 EXTRACTION_SYSTEM_PROMPT = """\
 You are an F1 entity-extraction engine. Given a user message, output ONLY a JSON object:
 {
-  "intent": "<compare_drivers|driver_info|telemetry|event_location|regulations|standings|general>",
+  "intent": "<compare_drivers|driver_info|telemetry|event_location|regulations|standings|forecast|general>",
   "drivers": [
     {"raw": "<as user wrote>", "resolved": "<full name>", "id": "<DRV_XXX>", "confidence": <0-1>}
   ],
@@ -354,6 +367,7 @@ Rules:
 - "LEW" and "HAM" both refer to Lewis Hamilton.
 - "MAX" refers to Max Verstappen. "CHARLES" refers to Charles Leclerc.
 - For GPs, resolve track nicknames (e.g. "Monza" → "Italian Grand Prix").
+- Use intent "forecast" for anything about future results, chances, predictions or what-if line-ups.
 - For sessions, normalize (e.g. "quali" → "Qualifying").
 - Only output the JSON. No explanation.
 """
@@ -421,7 +435,8 @@ def score_confidence(
     pronouns = entities.get("pronouns", [])
 
     # ── Same-entity detection ───────────────────────────────────────
-    if len(drivers) >= 2:
+    # ("Max Verstappen" matches twice; that only matters when comparing two people)
+    if len(drivers) >= 2 and intent != "forecast":
         driver_ids = [d["id"] for d in drivers]
         unique_ids = set(driver_ids)
         if len(unique_ids) < len(driver_ids):
@@ -530,18 +545,10 @@ def build_clarification(
 
     # ── Telemetry missing fields ────────────────────────────────────
     if intent == "telemetry" and missing_fields:
-        parts = ["To compare telemetry accurately, I need:"]
-        if "driver_1" in missing_fields or "driver_2" in missing_fields:
-            parts.append("- **Two drivers** to compare")
-        if "track_or_gp" in missing_fields:
-            parts.append("- **Grand Prix or circuit** (e.g. Monza, Silverstone)")
-        if "session" in missing_fields:
-            parts.append("- **Session** (FP1, Qualifying, Race)")
-        parts.append(
-            '\nExample: "Compare Hamilton vs Norris braking into Turn 1 '
-            'at Monza qualifying."'
+        return (
+            "I don't have telemetry (speed, braking or tyre data), so I can't compare it. "
+            "I can compare two drivers' chances for the next race or a coming season instead."
         )
-        return "\n".join(parts)
 
     # ── Comparison missing driver ───────────────────────────────────
     if intent == "compare_drivers" and "driver_2" in missing_fields:
@@ -658,13 +665,15 @@ def build_validation_prompt(
     intent: str,
     entities: Dict[str, Any],
     proposed_answer: str,
+    tool_results: str = "",
 ) -> str:
     """Build the prompt for the answer validation LLM call."""
     return (
         f"Original question: {original_prompt}\n"
         f"Intent: {intent}\n"
         f"Entities: {json.dumps(entities)}\n"
-        f"Proposed answer:\n{proposed_answer}"
+        + (f"Tool results and earlier answers the answer may rely on:\n{tool_results}\n" if tool_results else "")
+        + f"Proposed answer:\n{proposed_answer}"
     )
 
 

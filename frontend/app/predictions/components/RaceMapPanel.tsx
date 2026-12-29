@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Expand, Globe2, X } from "lucide-react";
+import { Expand, X } from "lucide-react";
 import RaceMap, { RaceMapLocation } from "../../components/ui/RaceMap";
 import RaceDossier, { RaceResult } from "./RaceDossier";
 import { useScrollContainerRef } from "../../lib/scrollContainer";
@@ -84,6 +84,7 @@ export default function RaceMapPanel({
 }) {
     const previewRef = useRef<HTMLButtonElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
+    const dialogRef = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useScrollContainerRef();
     const reduceMotion = useReducedMotion();
 
@@ -126,11 +127,26 @@ export default function RaceMapPanel({
 
     const close = useCallback(() => setExpanded(false), []);
 
-    /* ── Escape closes; the close button takes focus on open so Escape
-          reaches the document even before the pointer moves. ────────── */
+    /* ── Escape closes and Tab stays inside the dialog. ────────────── */
     useEffect(() => {
         if (!expanded) return;
         const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Tab" && dialogRef.current) {
+                const items = Array.from(
+                    dialogRef.current.querySelectorAll<HTMLElement>(
+                        'button, select, a[href], [tabindex]:not([tabindex="-1"])'
+                    )
+                ).filter((el) => !el.matches(":disabled") && !el.closest("[inert]"));
+                if (!items.length) return;
+                const first = items[0];
+                const last = items[items.length - 1];
+                const active = document.activeElement as HTMLElement;
+                if (!items.includes(active) || (e.shiftKey ? active === first : active === last)) {
+                    e.preventDefault();
+                    (e.shiftKey ? last : first).focus();
+                }
+                return;
+            }
             if (e.key !== "Escape") return;
             e.stopPropagation();
             // Escape peels one layer at a time: the open dossier first, the
@@ -197,6 +213,7 @@ export default function RaceMapPanel({
         <AnimatePresence onExitComplete={() => setSelectedSlug(null)}>
             {expanded && (
                 <div
+                    ref={dialogRef}
                     key="race-map-overlay"
                     className="fixed inset-0 z-[60]"
                     role="dialog"
@@ -204,7 +221,7 @@ export default function RaceMapPanel({
                     aria-label={`${season} season map`}
                 >
                     <motion.div
-                        className="absolute inset-0 bg-ink-0/80 backdrop-blur-sm"
+                        className="absolute inset-0 bg-ink-0/85"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -214,8 +231,7 @@ export default function RaceMapPanel({
 
                     <motion.div
                         className="absolute overflow-hidden rounded-[var(--radius-card)]
-                                   border border-line-strong bg-ink-2
-                                   shadow-[0_40px_120px_rgba(0,0,0,0.75)]"
+                                   border border-line-strong bg-ink-2"
                         style={{
                             top: target.top,
                             left: target.left,
@@ -264,29 +280,42 @@ export default function RaceMapPanel({
                             expansion itself reads as the map opening up
                             rather than a dialog assembling itself. */}
                         <motion.div
-                            className="absolute inset-x-0 top-0 z-20 flex items-start justify-between
-                                       gap-4 p-3 pointer-events-none"
+                            inert={!splitLayout && !!dossier}
+                            className="absolute inset-x-0 top-12 sm:top-0 z-20 flex items-start justify-between sm:justify-end
+                                       gap-3 p-3 pointer-events-none"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0, transition: { duration: 0.12 } }}
                             transition={{ duration: 0.25, delay: 0.22 }}
                         >
-                            <div className="w-px" />
+                            {/* The keyboard route to what a marker click does. */}
+                            <select
+                                aria-label="Choose a round"
+                                value={selectedSlug ?? ""}
+                                onChange={(e) => setSelectedSlug(e.target.value || null)}
+                                className="pointer-events-auto min-w-0 min-h-11 px-3
+                                           rounded-[var(--radius-chip)] border border-line-strong
+                                           bg-ink-1 text-[14px] text-fg"
+                            >
+                                <option value="">Choose a round</option>
+                                {locations.map((l) => (
+                                    <option key={l.slug} value={l.slug}>
+                                        {l.round != null ? `R${l.round} · ` : ""}{l.locality}
+                                    </option>
+                                ))}
+                            </select>
                             <button
                                 ref={closeRef}
                                 type="button"
                                 onClick={close}
-                                className="pointer-events-auto flex items-center gap-2 pl-3 pr-2 py-1.5
+                                aria-keyshortcuts="Escape"
+                                className="pointer-events-auto shrink-0 flex items-center gap-2 min-h-11 px-3
                                            rounded-[var(--radius-chip)] border border-line-strong
-                                           bg-ink-1/90 backdrop-blur-md text-fg-muted
+                                           bg-ink-1 text-[14px] text-fg-muted
                                            hover:text-fg hover:bg-ink-3 transition-colors"
                             >
-                                <span className="label-xs !text-inherit">Close</span>
-                                <kbd className="text-[10px] font-mono font-bold px-1.5 py-0.5
-                                                rounded border border-line bg-ink-3 text-fg-subtle">
-                                    ESC
-                                </kbd>
-                                <X className="w-4 h-4" />
+                                Close
+                                <X className="w-4 h-4" aria-hidden />
                             </button>
                         </motion.div>
 
@@ -308,16 +337,21 @@ export default function RaceMapPanel({
                                     initial={{ opacity: 0, x: -24 }}
                                     animate={{ opacity: 1, x: 0 }}
                                     exit={{ opacity: 0, x: -24 }}
-                                    transition={{ duration: 0.26, ease: [0.22, 0.61, 0.36, 1] }}
+                                    transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
                                     style={{ width: dossierWidth }}
                                     className="absolute inset-y-0 left-0 z-30
                                                border-r border-line-strong
-                                               bg-ink-2/95 backdrop-blur-xl"
+                                               bg-ink-2"
                                 >
                                     <RaceDossier
+                                        takeFocus={!splitLayout}
                                         location={selected}
                                         result={dossier}
-                                        onClose={() => setSelectedSlug(null)}
+                                        onClose={() => {
+                                            setSelectedSlug(null);
+                                            // After the chrome stops being inert.
+                                            setTimeout(() => closeRef.current?.focus());
+                                        }}
                                     />
                                 </motion.aside>
                             ) : selected ? (
@@ -329,7 +363,7 @@ export default function RaceMapPanel({
                                     transition={{ duration: 0.2 }}
                                     className="absolute bottom-3 left-3 z-20 max-w-[280px]
                                                rounded-[var(--radius-chip)] border border-line-strong
-                                               bg-ink-1/90 backdrop-blur-md px-3.5 py-2.5"
+                                               bg-ink-1 px-3.5 py-2.5"
                                 >
                                     <p className="label-xs">
                                         {selected.round != null
@@ -339,10 +373,10 @@ export default function RaceMapPanel({
                                     <p className="h-card text-fg mt-1">
                                         {selected.locality}
                                     </p>
-                                    <p className="text-[12px] text-fg-muted leading-snug">
+                                    <p className="text-[14px] text-fg-muted leading-snug">
                                         {selected.name}
                                     </p>
-                                    <p className="text-[11px] text-fg-subtle mt-1">
+                                    <p className="text-[13px] text-fg-subtle mt-1">
                                         {selected.note ??
                                             "Not raced yet — no result to score."}
                                     </p>
@@ -363,7 +397,9 @@ export default function RaceMapPanel({
                 type="button"
                 onClick={open}
                 aria-label={`Expand the ${season} season map`}
-                className="group relative block w-full aspect-[16/9] min-h-[200px]
+                aria-expanded={expanded}
+                aria-haspopup="dialog"
+                className="group relative block w-full aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9]
                            overflow-hidden rounded-[var(--radius-card)]
                            border border-line bg-ink-2 text-left
                            transition-colors hover:border-line-strong"
@@ -379,38 +415,25 @@ export default function RaceMapPanel({
                     showTooltips={false}
                 />
 
-                <div className="absolute inset-0 pointer-events-none flex flex-col justify-between p-3.5">
-                    <div className="flex items-start justify-between gap-3">
-                        <span className="flex items-center gap-2 px-2.5 py-1.5
-                                         rounded-[var(--radius-chip)] border border-line
-                                         bg-ink-1/80 backdrop-blur-md">
-                            <Globe2 className="w-3.5 h-3.5 text-accent" />
-                            <span className="label-xs">{season} season map</span>
-                        </span>
-
+                <span className="absolute inset-0 pointer-events-none flex flex-col justify-between p-3 sm:p-4">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <span className="h-card text-fg">{season} season map</span>
                         {nextRace && (
-                            <span className="flex items-center gap-2 px-2.5 py-1.5
-                                             rounded-[var(--radius-chip)] border border-line
-                                             bg-ink-1/80 backdrop-blur-md">
-                                <span className="live-dot" />
-                                <span className="label-xs">
-                                    Next · {nextRace.locality}
-                                </span>
+                            <span className="flex items-center gap-2 text-[14px] text-fg-muted">
+                                <span className="w-2 h-2 rounded-full bg-accent-hot" aria-hidden />
+                                Next: {nextRace.locality}
                             </span>
                         )}
-                    </div>
-
-                    <span className="self-end flex items-center gap-2 px-2.5 py-1.5
-                                     rounded-[var(--radius-chip)] border border-line
-                                     bg-ink-1/80 backdrop-blur-md
-                                     text-fg-muted group-hover:text-fg
-                                     group-hover:border-line-strong transition-colors">
-                        <Expand className="w-3.5 h-3.5" />
-                        <span className="label-xs !text-inherit">
-                            Click to explore
-                        </span>
                     </span>
-                </div>
+
+                    <span className="self-end flex items-center gap-2 px-3 py-2
+                                     rounded-[var(--radius-chip)] border border-line-strong
+                                     bg-ink-1 text-[14px] text-fg-muted group-hover:text-fg
+                                     transition-colors">
+                        <Expand className="w-4 h-4" aria-hidden />
+                        Explore the map
+                    </span>
+                </span>
             </button>
 
             {mounted && overlay ? createPortal(overlay, document.body) : null}

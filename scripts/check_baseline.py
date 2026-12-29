@@ -45,12 +45,15 @@ BASELINES = {
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--season", type=int, default=datetime.now().year,
-                        help="Season whose backtest file to check")
+    parser.add_argument("--season", type=int, default=None,
+                        help="Season whose backtest file to check (default: the current season)")
     parser.add_argument("--tolerance", type=float, default=0.0,
                         help="Allowed shortfall vs the best baseline, in podium slots")
     parser.add_argument("--warn-only", action="store_true", help="Report but always exit 0")
     args = parser.parse_args()
+    if args.season is None:
+        from data.season import current_season
+        args.season = current_season()
 
     path = ROOT / "data" / f"rolling_backtest_{args.season}.json"
     if not path.exists():

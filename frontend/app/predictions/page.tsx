@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import {
     BrainCircuit, Target, CloudRain, Droplets, MapPin, Thermometer, Wind, Gauge,
-    ChevronDown, ChevronUp, AlertTriangle, Timer, Flag, Zap, TrendingUp
+    ChevronDown, ChevronUp, AlertTriangle, Timer, Zap
 } from "lucide-react";
 import CinematicPipeline, { PipelineStage } from "./components/CinematicPipeline";
 import PodiumStage from "./components/PodiumStage";
@@ -11,6 +11,8 @@ import RaceMapPanel from "./components/RaceMapPanel";
 import PredictionLog, { LogRound, LogSeason } from "./components/PredictionLog";
 import type { RaceResult } from "./components/RaceDossier";
 import DriverAvatar from "../components/ui/DriverAvatar";
+import PageHeader from "../components/PageHeader";
+import { SectionHeading } from "../components/ui/Primitives";
 import type { RaceMapLocation, RaceMapStatus } from "../components/ui/RaceMap";
 import { resolveDriver, prettyName, TEAM_LOGOS } from "../constants/drivers";
 import {
@@ -19,9 +21,9 @@ import {
     fetchSeasonSchedule,
     ScheduleEntry,
 } from "../lib/circuits";
+import { useSeason } from "../lib/useSeason";
 import { CONSTRUCTOR_NAME } from "../lib/season";
 
-const SEASON = 2026;
 
 /* ═══════════════════════════════════════════════════════════════════════
    TYPES
@@ -150,9 +152,15 @@ const CATEGORY_ICONS: Record<string, string> = {
    ═══════════════════════════════════════════════════════════════════════ */
 
 /** Backtests that exist for years before the live season, oldest first. */
-const PRIOR_SEASONS = [2024, 2025];
 
 export default function PredictionsPage() {
+    const { season: liveSeason } = useSeason();
+    const SEASON = liveSeason ?? 0;
+    // Prior backtests: every year from 2024 up to the one before the live season.
+    const PRIOR_SEASONS = useMemo(
+        () => Array.from({ length: Math.max(SEASON - 2024, 0) }, (_, i) => 2024 + i),
+        [SEASON]
+    );
     const [backtestData, setBacktestData] = useState<BacktestRace[]>([]);
     // Prior seasons are read-only history for the log tree — nothing else
     // on the page (the map, the pipeline, "next race") reasons about them,
@@ -175,11 +183,12 @@ export default function PredictionsPage() {
     const [schedule, setSchedule] = useState<ScheduleEntry[]>([]);
 
     useEffect(() => {
-        fetch("/data/rolling_backtest_2026.json")
+        if (!SEASON) return;
+        fetch(`/data/rolling_backtest_${SEASON}.json`)
             .then(res => res.json())
             .then(data => setBacktestData(data))
             .catch(err => console.error("Backtest load failed:", err));
-    }, []);
+    }, [SEASON]);
 
     /* Prior seasons' backtests are static, already-settled snapshots — no
        "future" round to gate on, so anything with a real 3-driver podium
@@ -215,13 +224,14 @@ export default function PredictionsPage() {
                 results.filter((s): s is LogSeason => s !== null && s.rounds.length > 0)
             )
         );
-    }, []);
+    }, [PRIOR_SEASONS]);
 
     useEffect(() => {
+        if (!SEASON) return;
         fetchSeasonSchedule(SEASON)
             .then(setSchedule)
             .catch(err => console.error("Season schedule load failed:", err));
-    }, []);
+    }, [SEASON]);
 
     /**
      * Season map markers.
@@ -360,69 +370,71 @@ export default function PredictionsPage() {
         ...[...priorSeasons].sort((a, b) => b.season - a.season),
     ];
 
-    return (
-        <div className="w-full">
-            <div className="flex flex-col gap-10 max-w-[1500px] mx-auto pb-20 px-4">
-                {/* ═════════════════════════════════════════════════════════
-                   2026 RACE DAY PREDICTION
-                   ═════════════════════════════════════════════════════════ */}
-                <section className="flex flex-col gap-6 pt-10">
-                    {(() => {
-                        const nextRace = backtestData.find(r => r.is_future);
-                        const raceLabel = nextRace ? nextRace.race_name : "2026 Race Prediction";
-                        return (
-                            /* Race identity on the left, the season map on
-                               the right — the map answers the other half of
-                               "which race is this", so it belongs in the
-                               header band rather than as a section of its
-                               own. Keeping it to roughly a third of the row
-                               is also what makes the expansion worth doing:
-                               a full-width preview has nowhere to grow. */
-                            <div className="flex flex-col lg:flex-row lg:items-stretch gap-5">
-                                <div className="flex-1 flex flex-col justify-between gap-5">
-                                    <div>
-                                        <h2 className="h-section text-fg flex items-center gap-3">
-                                            <Flag className="w-6 h-6 text-accent" />
-                                            {raceLabel} — Prediction
-                                        </h2>
-                                        <p className="label-xs mt-1.5">
-                                            {nextRace ? `Round ${nextRace.round} · 2026 Season` : "2026 Formula 1 Season"}
-                                        </p>
-                                    </div>
-                                    <button
-                                        onClick={runPrediction}
-                                        disabled={pipelineStage !== "idle"}
-                                        className={`self-start px-7 py-3.5 rounded-[var(--radius-chip)] font-bold text-[15px] transition-colors whitespace-nowrap ${pipelineStage !== "idle"
-                                            ? "bg-ink-3 cursor-not-allowed text-fg-subtle"
-                                            : "bg-accent hover:bg-accent-hot text-white"
-                                            }`}
-                                    >
-                                        {pipelineStage !== "idle" ? "Engine running…" : "Run prediction"}
-                                    </button>
-                                </div>
+    const nextRace = backtestData.find(r => r.is_future);
+    const hasScored = completedRaces.length > 0;
 
-                                {/* ── SEASON MAP ────────────────────────
-                                   Click expands it into a focused overlay
-                                   over this page; it never navigates. */}
-                                {mapLocations.length > 0 && (
-                                    <div className="w-full lg:w-[42%] lg:max-w-[620px] shrink-0">
-                                        <RaceMapPanel
-                                            locations={mapLocations}
-                                            season={SEASON}
-                                            results={mapResults}
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })()}
+    const stats = [
+        {
+            label: "Overall accuracy",
+            value: `${overallAccuracy}%`,
+            sub: `${totalCorrect} of ${totalPossible} podium places called`,
+        },
+        { label: "Perfect podiums", value: String(perfectRaces), sub: "Races with all three drivers called" },
+        { label: "Average Brier score", value: avgBrier, sub: "Lower is better. 0 is perfect." },
+        { label: "Races evaluated", value: String(completedRaces.length), sub: `Scored rounds in ${SEASON || "the season"}` },
+    ];
+
+    return (
+        <div className="max-w-[1400px] mx-auto pb-10">
+            <PageHeader
+                title="Predictions"
+                lead="The model's three picks for a Grand Prix podium, and how often its earlier picks were right."
+            />
+            <div className="flex flex-col gap-14">
+                <section className="flex flex-col gap-6">
+                    {/* The season map is the centrepiece. Click expands it into
+                        an overlay over this page; it never navigates. */}
+                    {mapLocations.length > 0 ? (
+                        <RaceMapPanel
+                            locations={mapLocations}
+                            season={SEASON}
+                            results={mapResults}
+                        />
+                    ) : (
+                        <div className="w-full aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9] grid place-items-center rounded-[var(--radius-card)] bg-ink-2">
+                            <p className="text-[14px] text-fg-muted">The season map appears once the calendar loads.</p>
+                        </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+                        <div className="min-w-0">
+                            <h2 className="h-section text-fg">
+                                {nextRace ? `Next up: ${nextRace.race_name}` : `${SEASON || ""} race prediction`}
+                            </h2>
+                            <p className="mt-2 text-[14px] text-fg-muted">
+                                {nextRace
+                                    ? `Round ${nextRace.round} of the ${SEASON} season`
+                                    : backtestData.length > 0 && futureRaces.length === 0
+                                        ? `Every round in the ${SEASON} data has a result, so there is no unraced round to predict.`
+                                        : `${SEASON || ""} Formula 1 season`}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={runPrediction}
+                            disabled={pipelineStage !== "idle"}
+                            className="min-h-12 px-7 rounded-[var(--radius-chip)] font-bold text-[15px] transition-colors whitespace-nowrap bg-accent hover:bg-accent-hot text-white disabled:bg-ink-3 disabled:text-fg-subtle disabled:cursor-not-allowed"
+                        >
+                            {pipelineStage !== "idle" ? "Running…" : nextRace ? "Run prediction" : "Watch how it works"}
+                        </button>
+                    </div>
 
                     {/* Cinematic Prediction Pipeline */}
                     <CinematicPipeline stage={pipelineStage} />
 
                 {/* ── UPCOMING RESULT — shown after animation completes ── */}
                 {upcomingResult && (
-                    <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+                    <div className="flex flex-col gap-6">
                         <PodiumStage
                             raceName={upcomingResult.race_name}
                             podium={upcomingResult.predicted.slice(0, 3).map((driverId) => ({
@@ -661,72 +673,49 @@ export default function PredictionsPage() {
                 )}
             </section>
 
-            {/* ═════════════════════════════════════════════════════════════
-               MODEL VALIDATION — 2026 Backtest
-               ═════════════════════════════════════════════════════════════ */}
-            <section className="flex flex-col gap-6 pt-8 border-t border-white/10">
-                <div className="flex items-center gap-3">
-                    <TrendingUp className="w-6 h-6 text-emerald-400" />
-                    <h2 className="text-2xl font-bold text-white">Model Validation — 2026 Season (Unseen Data)</h2>
-                </div>
-                <p className="text-f1-muted text-sm -mt-4">
-                    Trained on 2018–2025 · Rolling retrain after each race · Predicting the 2026 season the model has never seen
-                </p>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="bg-[#111118] border border-white/10 rounded-xl p-6 text-center shadow-lg transition-all hover:border-white/20 hover:-translate-y-1 hover:shadow-[0_8px_30px_rgba(16,185,129,0.15)] group">
-                        <p className="text-[11px] text-f1-muted uppercase tracking-[0.2em] mb-2 font-bold group-hover:text-white/70 transition-colors">Overall Accuracy</p>
-                        <p className="text-4xl font-black text-emerald-400 font-mono tracking-tighter drop-shadow-[0_0_12px_rgba(16,185,129,0.4)]">{overallAccuracy}%</p>
-                    </div>
-                    <div className="bg-[#111118] border border-white/10 rounded-xl p-6 text-center shadow-lg transition-all hover:border-white/20 hover:-translate-y-1 hover:shadow-[0_8px_30px_rgba(251,191,36,0.15)] group">
-                        <p className="text-[11px] text-f1-muted uppercase tracking-[0.2em] mb-2 font-bold group-hover:text-white/70 transition-colors">Perfect Podiums</p>
-                        <p className="text-4xl font-black text-amber-400 font-mono tracking-tighter drop-shadow-[0_0_12px_rgba(251,191,36,0.4)]">{perfectRaces}</p>
-                    </div>
-                    <div className="bg-[#111118] border border-white/10 rounded-xl p-6 text-center shadow-lg transition-all hover:border-white/20 hover:-translate-y-1 hover:shadow-[0_8px_30px_rgba(96,165,250,0.15)] group">
-                        <p className="text-[11px] text-f1-muted uppercase tracking-[0.2em] mb-2 font-bold group-hover:text-white/70 transition-colors">Avg Brier Score</p>
-                        <p className="text-4xl font-black text-blue-400 font-mono tracking-tighter drop-shadow-[0_0_12px_rgba(96,165,250,0.4)]">{avgBrier}</p>
-                    </div>
-                    <div className="bg-[#111118] border border-white/10 rounded-xl p-6 text-center shadow-lg transition-all hover:border-white/20 hover:-translate-y-1 hover:shadow-[0_8px_30px_rgba(255,255,255,0.1)] group">
-                        <p className="text-[11px] text-f1-muted uppercase tracking-[0.2em] mb-2 font-bold group-hover:text-white/70 transition-colors">Races Evaluated</p>
-                        <p className="text-4xl font-black text-white font-mono tracking-tighter drop-shadow-[0_0_12px_rgba(255,255,255,0.3)]">{completedRaces.length}</p>
-                    </div>
-                </div>
-
-                {/* Per-race breakdown now lives in the season map above:
-                    click any raced (green) marker to open that round's
-                    dossier — actual podium, model's call, and confidence per
-                    driver. Repeating it here as a scrolling stack of cards
-                    was the same data twice, and its "race timings" toggle
-                    was permanently stuck on placeholder TBA text since that
-                    telemetry was never in the backtest payload. */}
-                {completedRaces.length > 0 && (
-                    <p className="text-[13px] text-fg-muted -mt-2">
-                        Click a raced round on the season map above for the
-                        full breakdown — actual podium, the model's call, and
-                        its confidence for every driver.
+                {/* ── MODEL VALIDATION — current-season backtest ─────── */}
+                <section className="rise">
+                    <SectionHeading title={`How the model did in ${SEASON || "this season"}`} />
+                    <p className="text-[14px] leading-relaxed text-fg-muted max-w-[70ch]">
+                        Trained on 2018–{SEASON ? SEASON - 1 : ""} and retrained after each race, the model
+                        predicted {SEASON || "season"} rounds it had not seen.
                     </p>
-                )}
-            </section>
 
-            {/* ═════════════════════════════════════════════════════════
-               PREDICTION LOG
-               The full record behind the stats above: every scored round,
-               browsable season → round → the model's ranked field against
-               who actually finished on the podium.
-               ═════════════════════════════════════════════════════════ */}
-            {logSeasons.some((s) => s.rounds.length > 0) && (
-                <section className="flex flex-col gap-4">
-                    <div>
-                        <h2 className="h-section text-fg">Prediction log</h2>
-                        <p className="label-xs mt-1">
-                            Every round's full field, ranked by the odds the
-                            model gave it — expand a round to see how close
-                            the ranking landed against who actually podiumed
+                    <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 border-y border-line-strong">
+                        {stats.map((stat) => (
+                            <div key={stat.label} className="py-5 pr-4 border-line max-lg:[&:nth-child(n+3)]:border-t max-lg:even:border-l max-lg:even:pl-4 lg:border-l lg:pl-6 lg:first:border-l-0 lg:first:pl-0">
+                                <dt className="text-[14px] text-fg-muted">{stat.label}</dt>
+                                <dd className="mt-2 font-display font-bold leading-none num text-fg text-[44px] sm:text-[64px]">
+                                    {hasScored ? stat.value : "—"}
+                                </dd>
+                                <dd className="mt-2 text-[13px] leading-snug text-fg-subtle">{stat.sub}</dd>
+                            </div>
+                        ))}
+                    </dl>
+
+                    <p className="mt-4 text-[14px] leading-relaxed text-fg-muted max-w-[70ch]">
+                        The Brier score measures how far the model&apos;s podium probabilities were from what
+                        happened. Lower is better; 0 is perfect.
+                    </p>
+                    {hasScored && (
+                        <p className="mt-2 text-[14px] leading-relaxed text-fg-muted max-w-[70ch]">
+                            For one race, open the season map and choose a raced round to see the actual
+                            podium, the model&apos;s picks and the probability it gave them.
                         </p>
-                    </div>
-                    <PredictionLog seasons={logSeasons} />
+                    )}
                 </section>
-            )}
+
+                {/* ── PREDICTION LOG — the full record behind the stats ── */}
+                {logSeasons.some((s) => s.rounds.length > 0) && (
+                    <section>
+                        <SectionHeading title="Prediction log" />
+                        <p className="mb-5 text-[14px] leading-relaxed text-fg-muted max-w-[70ch]">
+                            Open a round to see every driver ranked by the podium probability the model gave
+                            them, next to where they finished.
+                        </p>
+                        <PredictionLog seasons={logSeasons} />
+                    </section>
+                )}
             </div>
         </div>
     );
