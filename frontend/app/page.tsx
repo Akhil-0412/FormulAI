@@ -9,11 +9,10 @@ import ForecastHero from "./components/ForecastHero";
 import SeasonReview from "./components/SeasonReview";
 import RaceFilmstrip, { RaceCard } from "./components/RaceFilmstrip";
 import DriverAvatar from "./components/ui/DriverAvatar";
-import PositionTrace from "./components/ui/PositionTrace";
+import SeasonForm from "./components/ui/SeasonForm";
 import { resolveDriver, prettyName, TEAM_LOGOS } from "./constants/drivers";
 import {
   fetchSeasonResults,
-  toDriverSeries,
   buildRoundLabels,
   computeStandings,
   computeConstructorStandings,
@@ -21,7 +20,6 @@ import {
 } from "./lib/season";
 import {
   SectionHeading,
-  StatTile,
   Placeholder,
   EmptyState,
 } from "./components/ui/Primitives";
@@ -178,16 +176,7 @@ export default function Home() {
 
   const countdown = useCountdown(targetDate);
 
-  /* Position-by-round for the whole field. */
-  const traceRounds = useMemo(() => {
-    const labels = buildRoundLabels(seasonRounds);
-    return seasonRounds.map((r, i) => ({ round: r.round, label: labels[i] }));
-  }, [seasonRounds]);
-
-  const traceSeries = useMemo(
-    () => toDriverSeries(seasonRounds),
-    [seasonRounds]
-  );
+  const roundLabels = useMemo(() => buildRoundLabels(seasonRounds), [seasonRounds]);
 
   /* Standings come from the same results the chart uses, so the rail and
      the legend can't disagree about who's second. */
@@ -196,17 +185,9 @@ export default function Home() {
     [seasonRounds]
   );
 
-  /* Dashed extension to the next round. Sourced from the model's actual
-     podium pick — nothing is drawn if the backend hasn't scored the race,
-     rather than extrapolating a line the model didn't produce. */
-  const projectedNext = useMemo(() => {
-    const p = evaluation?.next_race?.prediction;
-    if (!Array.isArray(p)) return undefined;
-    return p.slice(0, 3).map((driverId: string, i: number) => ({
-      driverId,
-      position: i + 1,
-    }));
-  }, [evaluation]);
+  /* The model's actual podium pick for the next round. Nothing is drawn if
+     the backend hasn't scored the race. */
+  const nextPicks = evaluation?.next_race?.prediction;
 
   const constructors = useMemo(
     () => computeConstructorStandings(seasonRounds),
@@ -225,160 +206,147 @@ export default function Home() {
           year={season}
           driverChampion={standings[0] ?? null}
           constructorChampion={constructors[0] ?? null}
+          next={
+            nextSeasonR1
+              ? `The ${season + 1} season opens on ${new Date(nextSeasonR1).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}.`
+              : `${season + 1} forecasts begin when the calendar is published.`
+          }
         />
       ) : (
-        <ForecastHero />
-      )}
-      <div className="h-8" />
-
-      {offSeason ? (
-        <section className="card p-6" aria-label="Season status">
-          <p className="text-[15px]">
-            Season complete.{" "}
-            {nextSeasonR1
-              ? `The ${(season ?? 0) + 1} season opens on ${new Date(nextSeasonR1).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })}.`
-              : `${(season ?? 0) + 1} forecasts begin when the calendar is published.`}
-          </p>
-        </section>
-      ) : (
+        <>
+          <ForecastHero />
+          <div className="h-8" />
         <RaceFilmstrip
           previous={prevRace}
           next={nextRace}
           upcoming={upcomingRace}
           countdown={countdown}
         />
+        </>
       )}
 
       {/* Body: main column + right rail */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-4 mt-4">
-        <div className="min-w-0 flex flex-col gap-4">
-          {/* Season shape — every driver, podium in focus */}
-          <section className="card p-5 sm:p-6">
-            <SectionHeading
-              title="Season form"
-              meta={`Finishing position · ${seasonRounds.length} rounds`}
-              right={
-                <Link
-                  href="/results"
-                  className="text-[12px] text-fg-muted hover:text-fg transition-colors
-                             inline-flex items-center gap-1"
-                >
-                  All results <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              }
-            />
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-x-12 gap-y-12 mt-12">
+        {/* Season shape — every driver, podium in focus */}
+        <section className="rise min-w-0">
+          <SectionHeading
+            title="Season form"
+            meta={`${seasonRounds.length} rounds`}
+            right={
+              <Link
+                href="/results"
+                className="text-[14px] text-fg-muted hover:text-fg transition-colors
+                           inline-flex items-center gap-1 min-h-11"
+              >
+                All results <ChevronRight className="w-4 h-4" aria-hidden />
+              </Link>
+            }
+          />
 
-            {traceRounds.length > 0 ? (
-              <PositionTrace
-                rounds={traceRounds}
-                series={traceSeries}
-                projection={projectedNext}
-              />
-            ) : resultsLoading ? (
-              <Placeholder lines={5} />
-            ) : (
-              <EmptyState message="No completed rounds yet this season." />
-            )}
-          </section>
-        </div>
+          {seasonRounds.length > 0 ? (
+            <SeasonForm
+              rounds={seasonRounds}
+              labels={roundLabels}
+              projection={Array.isArray(nextPicks) ? nextPicks.slice(0, 3) : undefined}
+            />
+          ) : resultsLoading ? (
+            <Placeholder lines={5} />
+          ) : (
+            <EmptyState message="No completed rounds yet this season." />
+          )}
+        </section>
 
         {/* Right rail */}
-        <aside className="flex flex-col gap-4 min-w-0">
-          <section className="card p-5">
+        <aside className="flex flex-col gap-10 min-w-0">
+          <section className="rise">
             <SectionHeading title="Standings" meta="Drivers" />
-            <div className="flex flex-col gap-2">
-              {standings.length === 0 && resultsLoading && <Placeholder lines={3} />}
+            {standings.length === 0 && resultsLoading && <Placeholder lines={3} />}
+            {standings.length === 0 && !resultsLoading && <EmptyState message="No points scored yet." />}
+            <ol className="divide-y divide-line border-y border-line empty:hidden">
               {/* Always show top 3 */}
               {(standingsExpanded ? standings : standings.slice(0, 3)).map((row, i) => {
                 const d = resolveDriver(row.driverId);
                 return (
-                  <div
-                    key={row.driverId}
-                    className="card-raised card-interactive flex items-center gap-3 p-3"
-                  >
-                    <span className="w-5 text-[13px] font-bold text-fg-subtle num shrink-0">
+                  <li key={row.driverId} className="flex items-center gap-3 py-3">
+                    <span className="w-6 font-display text-[22px] font-bold leading-none text-fg-muted num shrink-0">
                       {i + 1}
                     </span>
                     <DriverAvatar driverKey={row.driverId} size={36} ring />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-semibold text-fg truncate">
+                      <p className="text-[14px] font-semibold text-fg truncate">
                         {d?.name ?? prettyName(row.driverId)}
                       </p>
-                      <p
-                        className="text-[11px] truncate"
-                        style={{ color: d?.color ?? "var(--color-fg-muted)" }}
-                      >
-                        {d?.team ?? "—"}
-                      </p>
+                      <p className="text-[12px] text-fg-muted truncate">{d?.team ?? "—"}</p>
                     </div>
-                    <span className="text-[15px] font-bold text-fg num shrink-0">
+                    <span className="font-display text-[26px] font-bold leading-none text-fg num shrink-0">
                       {row.points}
+                      <span className="sr-only"> points</span>
                     </span>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
             {/* Inline expand/collapse instead of navigating to a new page */}
             {standings.length > 3 && (
               <button
+                type="button"
+                aria-expanded={standingsExpanded}
                 onClick={() => setStandingsExpanded((v) => !v)}
-                className="mt-3 w-full h-10 rounded-[var(--radius-chip)] bg-ink-3
-                           hover:bg-ink-4 transition-colors text-[12px] font-semibold
-                           text-fg-muted hover:text-fg inline-flex items-center justify-center gap-1"
+                className="w-full min-h-11 text-[14px] font-semibold text-fg-muted hover:text-fg
+                           transition-colors inline-flex items-center justify-center gap-1"
               >
                 {standingsExpanded ? (
-                  <><ChevronUp className="w-3.5 h-3.5" /> Show less</>
+                  <><ChevronUp className="w-4 h-4" aria-hidden /> Show less</>
                 ) : (
-                  <><ChevronDown className="w-3.5 h-3.5" /> All {standings.length} drivers</>
+                  <><ChevronDown className="w-4 h-4" aria-hidden /> All {standings.length} drivers</>
                 )}
               </button>
             )}
           </section>
 
-          <section className="card p-5">
+          <section className="rise">
             <SectionHeading title="Constructors" />
-            <div className="flex flex-col gap-2">
+            {constructors.length === 0 && resultsLoading && <Placeholder lines={3} />}
+            {constructors.length === 0 && !resultsLoading && <EmptyState message="No points scored yet." />}
+            <ol className="divide-y divide-line border-y border-line empty:hidden">
               {constructors.slice(0, 3).map((t, i) => {
                 const logo = TEAM_LOGOS[t.name];
                 const color = resolveDriver(standings.find((s) => resolveDriver(s.driverId)?.team === t.name)?.driverId ?? "")?.color ?? "var(--color-fg-subtle)";
                 return (
-                  <div
-                    key={t.constructorId}
-                    className="card-raised card-interactive flex items-center gap-3 p-3"
-                  >
-                    <span className="w-5 text-[13px] font-bold text-fg-subtle num shrink-0">
+                  <li key={t.constructorId} className="flex items-center gap-3 py-3">
+                    <span className="w-6 font-display text-[22px] font-bold leading-none text-fg-muted num shrink-0">
                       {i + 1}
                     </span>
                     <span
-                      className="w-1.5 h-8 rounded-full shrink-0"
+                      className="w-1 h-8 shrink-0"
                       style={{ backgroundColor: color }}
                       aria-hidden
                     />
-                    <p className="text-[13px] font-semibold text-fg flex-1 truncate">
+                    <p className="text-[14px] font-semibold text-fg flex-1 truncate">
                       {t.name}
                     </p>
                     {logo && (
-                      <img
-                        src={logo}
-                        alt={`${t.name} logo`}
-                        className="w-7 h-7 object-contain opacity-60 group-hover:opacity-100 transition-opacity shrink-0"
-                      />
+                      <img src={logo} alt="" className="w-7 h-7 object-contain opacity-70 shrink-0" />
                     )}
-                    <span className="text-[15px] font-bold text-fg num shrink-0">
+                    <span className="font-display text-[26px] font-bold leading-none text-fg num shrink-0">
                       {t.points}
+                      <span className="sr-only"> points</span>
                     </span>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           </section>
 
-          <StatTile
-            label="Season accuracy"
-            value={seasonAccuracy != null ? `${seasonAccuracy.toFixed(2)}/3` : "—"}
-            sub="Podium slots correct per race"
-            accent
-          />
+          {seasonAccuracy != null && (
+            <section className="rise">
+              <h2 className="h-card">Season accuracy</h2>
+              <p className="mt-2 font-display text-[56px] font-extrabold leading-none num">
+                {seasonAccuracy.toFixed(2)}/3
+              </p>
+              <p className="mt-2 text-[14px] text-fg-muted">Podium slots correct per race</p>
+            </section>
+          )}
         </aside>
       </div>
     </div>

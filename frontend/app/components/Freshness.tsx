@@ -43,14 +43,14 @@ export default function Freshness() {
         api === "up" ? "Live API online" : api === "down" ? "Live API asleep" : "Checking API";
 
     return (
-        <p className="text-[11px] sm:text-[12px] text-fg-muted text-right leading-tight min-w-0">
+        <p className="text-[12px] text-fg-muted text-right leading-tight min-w-0">
             <span className="block text-fg truncate">
                 {error
                     ? "Forecast data unavailable"
                     : through && over
-                        ? `${season} season complete · data through R${through} · model v${data?.model_version}`
+                        ? <><span className="hidden sm:inline">{season} season complete · data</span><span className="sm:hidden">Data</span> through R{through}<span className="hidden sm:inline"> · model v{data?.model_version}</span></>
                     : through
-                        ? `Data through round ${through} · model v${data?.model_version}`
+                        ? <>Data through R{through}<span className="hidden sm:inline"> · model v{data?.model_version}</span></>
                         : "Loading data"}
             </span>
             <span className="inline-flex items-center gap-1.5">

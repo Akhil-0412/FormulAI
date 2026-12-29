@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, ChevronRight, FolderTree } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import DriverAvatar from "../../components/ui/DriverAvatar";
 import { resolveDriver, prettyName } from "../../constants/drivers";
 
@@ -45,7 +45,7 @@ export default function PredictionLog({ seasons }: { seasons: LogSeason[] }) {
     const [openRoundKey, setOpenRoundKey] = useState<string | null>(null);
 
     return (
-        <div className="rounded-[var(--radius-card)] border border-line bg-ink-2 overflow-hidden">
+        <div className="border-t border-line-strong">
             {seasons.map((yearData) => (
                 <YearNode
                     key={yearData.season}
@@ -95,17 +95,17 @@ function YearNode({
             <button
                 type="button"
                 onClick={onToggleYear}
-                className="w-full flex items-center gap-2.5 px-4 py-3.5
-                           bg-ink-1/60 hover:bg-ink-1 transition-colors text-left"
+                aria-expanded={open}
+                className="w-full min-h-14 flex items-center gap-2.5 px-1 sm:px-3
+                           hover:bg-ink-2 transition-colors text-left"
             >
                 {open ? (
                     <ChevronDown className="w-4 h-4 text-fg-muted shrink-0" />
                 ) : (
                     <ChevronRight className="w-4 h-4 text-fg-muted shrink-0" />
                 )}
-                <FolderTree className="w-4 h-4 text-accent shrink-0" />
                 <span className="h-card text-fg">{data.season} season</span>
-                <span className="label-xs ml-auto">
+                <span className="text-[13px] text-fg-muted ml-auto num">
                     {scoredCount} round{scoredCount === 1 ? "" : "s"} scored
                 </span>
             </button>
@@ -113,7 +113,7 @@ function YearNode({
             {open && (
                 <div className="flex flex-col border-t border-line">
                     {data.rounds.length === 0 ? (
-                        <p className="px-9 py-3 text-[12px] text-fg-subtle">
+                        <p className="px-9 py-3 text-[14px] text-fg-subtle">
                             No scored rounds recorded for {data.season}.
                         </p>
                     ) : (
@@ -153,43 +153,43 @@ function RoundNode({
                 type="button"
                 onClick={disabled ? undefined : onToggle}
                 disabled={disabled}
-                className={`w-full flex items-center gap-2.5 pl-9 pr-4 py-2.5 text-left
+                aria-expanded={disabled ? undefined : open}
+                className={`w-full min-h-12 flex items-center gap-2.5 pl-1 sm:pl-9 pr-1 sm:pr-3 py-2 text-left
                             transition-colors
-                            ${disabled ? "cursor-default opacity-50" : "hover:bg-ink-1"}`}
+                            ${disabled ? "cursor-default" : "hover:bg-ink-2"}`}
             >
                 {disabled ? (
                     <span className="w-4 h-4 shrink-0" />
                 ) : open ? (
-                    <ChevronDown className="w-3.5 h-3.5 text-fg-muted shrink-0" />
+                    <ChevronDown className="w-4 h-4 text-fg-muted shrink-0" />
                 ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-fg-muted shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-fg-muted shrink-0" />
                 )}
-                <span className="label-xs w-8 shrink-0">R{round.round}</span>
-                <span className="text-[13px] font-semibold text-fg truncate flex-1 min-w-0">
+                <span className="text-[13px] text-fg-muted num w-8 shrink-0">R{round.round}</span>
+                <span className="text-[14px] font-semibold text-fg flex-1 min-w-0">
                     {round.raceName}
                 </span>
                 {disabled ? (
-                    <span className="label-xs shrink-0">Not raced yet</span>
+                    <span className="text-[13px] text-fg-muted shrink-0">Not raced yet</span>
                 ) : (
-                    <>
+                    <span className="shrink-0 flex flex-col items-end sm:flex-row sm:items-baseline sm:gap-6 num">
                         <span
-                            className={`shrink-0 px-2 py-0.5 rounded-full border text-[10px]
-                                        font-black uppercase tracking-[0.1em] ${
-                                            round.correct === 3
-                                                ? "text-good border-good/30 bg-good/10"
-                                                : round.correct === 2
-                                                ? "text-warn border-warn/30 bg-warn/10"
-                                                : round.correct === 1
-                                                ? "text-[#60a5fa] border-[#60a5fa]/30 bg-[#60a5fa]/10"
-                                                : "text-accent-hot border-accent-hot/30 bg-accent-hot/10"
-                                        }`}
+                            className={`text-[14px] font-bold ${
+                                round.correct === 3
+                                    ? "text-good"
+                                    : round.correct === 2
+                                    ? "text-warn"
+                                    : round.correct === 1
+                                    ? "text-fg"
+                                    : "text-accent-hot"
+                            }`}
                         >
-                            {round.correct}/3
+                            {round.correct}/3<span className="sr-only"> called</span>
                         </span>
-                        <span className="label-xs shrink-0 w-20 text-right">
+                        <span className="text-[13px] text-fg-muted sm:w-24 sm:text-right">
                             Brier {round.brierScore.toFixed(3)}
                         </span>
-                    </>
+                    </span>
                 )}
             </button>
 
@@ -199,7 +199,7 @@ function RoundNode({
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: "easeOut" }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                         className="overflow-hidden"
                     >
                         <RoundComparison round={round} />
@@ -219,49 +219,55 @@ function RoundComparison({ round }: { round: LogRound }) {
     const ranked = Object.entries(round.probabilities).sort((a, b) => b[1] - a[1]);
     const peak = ranked.length ? ranked[0][1] : 0.01;
 
+    const cols = "grid grid-cols-[1.5rem_1fr_3.25rem_2.75rem] sm:grid-cols-[2rem_1fr_5rem_3.5rem] gap-2 px-2 sm:px-3";
+
     return (
-        <div className="pl-9 pr-4 pb-4 pt-1">
-            <div className="rounded-[var(--radius-chip)] border border-line bg-ink-1 overflow-hidden">
-                <div className="grid grid-cols-[2rem_1fr_5rem_3.5rem] gap-2 px-3 py-2
-                                border-b border-line label-xs">
+        <div className="sm:pl-9 pb-4 pt-1">
+            <div className="rounded-[var(--radius-card)] bg-ink-2 overflow-hidden">
+                <div className={`${cols} py-2 border-b border-line-strong text-[13px] text-fg-muted`}>
                     <span>Rank</span>
-                    <span>Driver — model's podium odds</span>
+                    <span>Driver</span>
                     <span className="text-right">Prob.</span>
                     <span className="text-right">Finish</span>
                 </div>
-                <div className="max-h-[360px] overflow-y-auto">
+                <div
+                    className="max-h-[360px] overflow-y-auto"
+                    tabIndex={0}
+                    role="group"
+                    aria-label={`${round.raceName}: drivers by podium probability`}
+                >
                     {ranked.map(([driverId, prob], i) => {
                         const finishIndex = round.actual.indexOf(driverId);
                         const onPodium = finishIndex >= 0;
+                        const picked = round.predicted.slice(0, 3).includes(driverId);
                         const driver = resolveDriver(driverId);
 
                         return (
                             <div
                                 key={driverId}
-                                className={`grid grid-cols-[2rem_1fr_5rem_3.5rem] gap-2 px-3 py-2
-                                            items-center border-b border-line/50 last:border-b-0
-                                            ${onPodium ? "bg-good/5" : ""}`}
+                                className={`${cols} py-2 items-center border-b border-line last:border-b-0`}
                             >
-                                <span className="text-[11px] font-mono text-fg-subtle num">
+                                <span className="text-[13px] text-fg-subtle num">
                                     {i + 1}
                                 </span>
                                 <span className="flex items-center gap-2 min-w-0">
                                     <DriverAvatar driverKey={driverId} size={20} />
-                                    <span className="text-[12px] font-semibold text-fg truncate">
+                                    <span className={`text-[14px] font-semibold truncate sm:w-48 ${picked ? "text-purple" : "text-fg"}`}>
                                         {driver?.name ?? prettyName(driverId)}
+                                        {picked && <span className="sr-only"> (model&apos;s pick)</span>}
                                     </span>
-                                    <span className="flex-1 h-1 rounded-full bg-ink-4 overflow-hidden min-w-[24px]">
+                                    <span className="hidden sm:block flex-1 h-1 rounded-full bg-ink-4 overflow-hidden min-w-[24px]">
                                         <span
-                                            className="block h-full rounded-full bg-accent/70"
+                                            className={`block h-full rounded-full ${picked ? "bg-purple" : "bg-neutral"}`}
                                             style={{ width: `${Math.min(100, (prob / peak) * 100)}%` }}
                                         />
                                     </span>
                                 </span>
-                                <span className="text-[11px] font-mono text-fg-muted num text-right">
+                                <span className="text-[13px] text-fg-muted num text-right">
                                     {pct(prob)}
                                 </span>
                                 <span
-                                    className={`text-[11px] font-bold text-right ${
+                                    className={`text-[13px] font-bold num text-right ${
                                         onPodium ? "text-good" : "text-fg-subtle"
                                     }`}
                                 >
@@ -272,6 +278,9 @@ function RoundComparison({ round }: { round: LogRound }) {
                     })}
                 </div>
             </div>
+            <p className="mt-2 text-[13px] text-fg-muted">
+                <span className="text-purple font-semibold">Purple</span> marks the model&apos;s three picks.
+            </p>
         </div>
     );
 }

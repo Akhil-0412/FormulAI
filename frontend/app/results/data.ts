@@ -1,4 +1,8 @@
-import { TEAM_THEMES, TeamName } from '../constants/themes';
+import type { TeamName } from '../constants/themes';
+
+/** The driver registry's name for a team, so its colour and logo can be looked up. */
+export const registryTeam = (team: string) =>
+    team === 'Red Bull Racing' ? 'Red Bull' : team === 'RB' ? 'Racing Bulls' : team;
 
 export interface PodiumFinish {
     pos: number;

@@ -42,7 +42,7 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <div className="h-screen flex flex-col">
+        <div className="h-dvh flex flex-col">
           <SiteHeader />
           <AppShell>{children}</AppShell>
         </div>

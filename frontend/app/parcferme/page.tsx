@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, BrainCircuit, Table as TableIcon, Activity, Map as MapIcon, ChevronRight } from "lucide-react";
+import { Send } from "lucide-react";
+import PageHeader from "../components/PageHeader";
+import { Placeholder } from "../components/ui/Primitives";
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -72,8 +74,8 @@ const SUGGESTIONS = [
     "Show me the 2026 driver lineup",
     "What are the 2026 regulations?",
     "Tell me about Leclerc",
-    "Show tire degradation analysis",
-    "Speed trace at Turn 1",
+    "Who will win the title in 2028?",
+    "What if Hamilton moved to Mercedes next season?",
 ];
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -83,11 +85,13 @@ export default function ParcFermePage() {
     const [messages, setMessages] = useState<Message[]>([{
         id: "sys_1",
         role: "assistant",
-        content: "Welcome to ParcFermé! I've been upgraded to a memory-enabled Agentic RAG system Powered by LangGraph and Groq LLM. I can understand context across multiple messages, analyze dynamic live telemetry, compare drivers meaningfully, and provide up-to-date F1 intel on the 2026 season — including regulations, driver lineups, and circuits.\n\nTry asking me anything below!"
+        content: "Ask about drivers, races, circuits or the rules, and you can follow up on an earlier answer. Pick a question below or type your own."
     }]);
     const [input, setInput] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    // One conversation per visit, so follow-ups work and visitors never share one.
+    const threadId = useRef("");
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -96,6 +100,7 @@ export default function ParcFermePage() {
 
     const sendMessage = async (text: string) => {
         if (!text.trim() || isLoading) return;
+        threadId.current ||= Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16)).join("");
         setInput("");
         setMessages(prev => [...prev, { id: Date.now().toString(), role: "user", content: text.trim() }]);
         setIsLoading(true);
@@ -105,7 +110,7 @@ export default function ParcFermePage() {
             const res = await fetch(`${baseUrl}/api/v1/chat`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ message: text.trim() })
+                body: JSON.stringify({ message: text.trim(), thread_id: threadId.current })
             });
 
             if (!res.ok) {
@@ -122,11 +127,10 @@ export default function ParcFermePage() {
             }]);
         } catch (error: any) {
             console.error("Chat error:", error);
-            const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
             setMessages(prev => [...prev, {
                 id: (Date.now() + 1).toString(),
                 role: "assistant",
-                content: `⚠️ Telemetry connection failed! Attempted to reach backend at: ${baseUrl}. Error details: ${error.message || error}`
+                content: "The assistant could not be reached. Try again in a minute."
             }]);
         } finally {
             setIsLoading(false);
@@ -146,20 +150,17 @@ export default function ParcFermePage() {
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { labels: { color: 'rgba(255, 255, 255, 0.7)', font: { size: 11 } } },
-                        title: { display: true, text: vis.options?.title || "", color: 'white', font: { size: 14 } }
+                        legend: { labels: { color: '#a5a49e', font: { size: 11 } } },
+                        title: { display: true, text: vis.options?.title || "", color: '#f3f1ec', font: { size: 14 } }
                     },
                     scales: {
-                        y: { grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: 'rgba(255,255,255,0.5)' } },
-                        x: { grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: 'rgba(255,255,255,0.5)' } }
+                        y: { grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: '#a5a49e', font: { size: 11 } } },
+                        x: { grid: { color: 'rgba(255,255,255,0.08)' }, ticks: { color: '#a5a49e', font: { size: 11 } } }
                     }
                 };
 
                 return (
-                    <div key={idx} className="mt-4 p-4 rounded-xl bg-black/40 border border-white/10 w-full" style={{ height: 280 }}>
-                        <div className="flex items-center gap-2 mb-2 text-f1-muted text-[10px] uppercase tracking-widest">
-                            <Activity className="w-3 h-3" /> Telemetry Data Orchestrator
-                        </div>
+                    <div key={idx} className="mt-5 w-full" style={{ height: 280 }}>
                         {vis.component === "LineChart" ? (
                             <Line data={vis.chart_data} options={chartOptions} />
                         ) : (
@@ -171,31 +172,26 @@ export default function ParcFermePage() {
 
             if (vis.type === "map" && vis.geo_json) {
                 return (
-                    <div key={idx} className="mt-4 p-4 rounded-xl bg-black/40 border border-white/10 w-full relative overflow-hidden" style={{ height: 280 }}>
-                        <div className="absolute top-4 left-4 flex items-center gap-2 text-f1-muted text-[10px] uppercase tracking-widest z-10">
-                            <MapIcon className="w-3 h-3" /> Geospatial Track Map Engine
-                        </div>
-                        <svg viewBox="0 0 400 260" className="w-full h-full opacity-30 stroke-f1-muted stroke-[3] fill-transparent absolute inset-0">
-                            <path d="M 50,220 C 50,40 350,40 350,220" />
-                        </svg>
-                        <div className="relative z-10 flex items-center justify-center gap-16 h-full pt-6">
+                    <figure key={idx} className="mt-5 w-full border-y border-line py-4">
+                        <figcaption className="text-[13px] text-fg-muted mb-4">Speed and aero mode</figcaption>
+                        <div className="flex flex-wrap items-start justify-center gap-x-10 gap-y-5">
                             {vis.geo_json.features.map((feat: any, nodeIdx: number) => {
                                 const driverImg = resolveEntityImage(feat.properties.id);
                                 return (
                                     <div key={nodeIdx} className="flex flex-col items-center gap-2">
-                                        <div className={`w-14 h-14 rounded-full overflow-hidden border-2 shadow-lg ${nodeIdx === 0 ? "border-red-500 shadow-red-500/30" : "border-teal-500 shadow-teal-500/30"}`}>
-                                            {driverImg ? <img src={driverImg} alt={feat.properties.label} className="w-full h-full object-cover object-top" /> : <div className="w-full h-full bg-white/20 flex items-center justify-center text-xl">🏎️</div>}
+                                        <div className={`w-14 h-14 rounded-full overflow-hidden bg-ink-3 border-2 ${nodeIdx === 0 ? "border-accent" : "border-line-strong"}`}>
+                                            {driverImg ? <img src={driverImg} alt={feat.properties.label} className="w-full h-full object-cover object-top" /> : null}
                                         </div>
-                                        <span className="text-sm font-black text-white">{feat.properties.label}</span>
-                                        <span className="text-xs font-mono text-white/70">{feat.properties.speed} kph</span>
-                                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${feat.properties.active_aero === "X-Mode" ? "bg-red-500/20 text-red-400 border border-red-500/30" : "bg-teal-500/20 text-teal-400 border border-teal-500/30"}`}>
+                                        <span className="text-[14px] font-semibold text-fg">{feat.properties.label}</span>
+                                        <span className="text-[13px] num text-fg-muted">{feat.properties.speed} kph</span>
+                                        <span className={`text-[12px] font-semibold ${feat.properties.active_aero === "X-Mode" ? "text-accent-hot" : "text-fg-muted"}`}>
                                             {feat.properties.active_aero}
                                         </span>
                                     </div>
                                 );
                             })}
                         </div>
-                    </div>
+                    </figure>
                 );
             }
             return null;
@@ -205,21 +201,19 @@ export default function ParcFermePage() {
     /* ── Render: Tables ────────────────────────────────────────────────── */
     const renderTables = (tables: TableData[]) => {
         return tables.map((tb, idx) => (
-            <div key={idx} className="mt-4 rounded-xl bg-black/40 border border-white/10 w-full overflow-x-auto">
-                <div className="flex items-center gap-2 px-4 py-3 text-f1-muted text-[10px] uppercase tracking-widest border-b border-white/10">
-                    <TableIcon className="w-3 h-3" /> {tb.title}
-                </div>
-                <table className="w-full text-sm text-left">
+            <div key={idx} className="mt-5 w-full overflow-x-auto" tabIndex={0} role="region" aria-label={tb.title}>
+                <p className="h-card mb-2">{tb.title}</p>
+                <table className="timing w-full text-[14px] text-left">
                     <thead>
-                        <tr className="bg-white/5">
-                            {tb.headers.map((h, i) => <th key={i} className="px-4 py-2.5 text-xs font-black text-white uppercase tracking-wider">{h}</th>)}
+                        <tr>
+                            {tb.headers.map((h, i) => <th key={i} scope="col">{h}</th>)}
                         </tr>
                     </thead>
                     <tbody>
                         {tb.rows.map((row, i) => (
-                            <tr key={i} className="border-t border-white/5 hover:bg-white/5 transition-colors">
+                            <tr key={i}>
                                 {row.map((cell, j) => (
-                                    <td key={j} className={`px-4 py-2.5 ${j === 0 ? 'font-bold text-white' : 'text-white/70 font-mono text-xs'}`}>
+                                    <td key={j} className={j === 0 ? "font-semibold text-fg" : "text-fg-muted"}>
                                         {cell}
                                     </td>
                                 ))}
@@ -235,14 +229,14 @@ export default function ParcFermePage() {
     const renderEntities = (entities: string[]) => {
         if (!entities || entities.length === 0) return null;
         return (
-            <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-white/10">
-                <span className="text-[10px] text-f1-muted uppercase self-center mr-1">Entities:</span>
+            <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-line">
+                <span className="text-[12px] text-fg-muted mr-1">Mentioned:</span>
                 {entities.map(id => {
                     const img = resolveEntityImage(id);
                     return (
-                        <div key={id} className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full py-0.5 px-2.5">
-                            {img && <img src={img} alt={id} className="w-4 h-4 rounded-full object-cover object-top" />}
-                            <span className="text-[11px] font-mono text-white/60">{id.replace(/(DRV_|TRK_)/g, '')}</span>
+                        <div key={id} className="flex items-center gap-1.5 bg-ink-3 rounded-[var(--radius-chip)] py-1 px-2">
+                            {img && <img src={img} alt={id} className="w-5 h-5 rounded-full object-cover object-top" />}
+                            <span className="text-[12px] font-mono text-fg-muted">{id.replace(/(DRV_|TRK_)/g, '')}</span>
                         </div>
                     );
                 })}
@@ -254,113 +248,78 @@ export default function ParcFermePage() {
        RENDER
        ═══════════════════════════════════════════════════════════════════════ */
     return (
-        <div className="flex flex-col gap-6 max-w-5xl mx-auto w-full mb-20 animate-in fade-in duration-700">
-            {/* Header */}
-            <div className="flex flex-col gap-2">
-                <h1 className="text-4xl md:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-teal-400 to-emerald-500 italic" style={{ fontFamily: 'Magneto, cursive, sans-serif' }}>
-                    ParcFermé AI
-                </h1>
-                <p className="text-f1-muted text-lg tracking-wider font-semibold flex items-center gap-2">
-                    <BrainCircuit className="w-5 h-5" /> Autonomous Strategic Intelligence Engine
-                </p>
-            </div>
-
-            {/* Suggestion Chips */}
-            {messages.length <= 1 && (
-                <div className="flex flex-wrap gap-2">
-                    {SUGGESTIONS.map((s) => (
-                        <button key={s} onClick={() => sendMessage(s)}
-                            className="px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/70 hover:bg-white/10 hover:text-white hover:border-white/20 transition-all">
-                            {s}
-                        </button>
-                    ))}
-                </div>
-            )}
+        <div className="flex flex-col max-w-[760px] mx-auto w-full min-h-[calc(100dvh-10rem)]">
+            <PageHeader title="ParcFermé AI" lead="Ask about drivers, races and rules." />
 
             {/* Messages */}
-            <div className="flex flex-col gap-6">
+            <div role="log" aria-live="polite" aria-label="Conversation" className="flex flex-col gap-8">
                 {messages.map((msg) => (
-                    <div key={msg.id} className={`flex gap-4 ${msg.role === "user" ? "justify-end" : ""}`}>
-                        {/* Avatar (assistant only, left side) */}
-                        {msg.role === "assistant" && (
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border bg-teal-500/20 border-teal-500/50 text-teal-400 self-start mt-1">
-                                <Bot className="w-5 h-5" />
+                    <div key={msg.id} className={`flex flex-col min-w-0 ${msg.role === "user" ? "items-end" : "items-start"}`}>
+                        <p className={msg.role === "user" ? "sr-only" : "text-[13px] font-semibold text-fg-muted mb-2"}>
+                            {msg.role === "user" ? "You" : "ParcFermé AI"}
+                            {msg.data?.metadata && <span className="font-normal font-mono text-[12px] ml-2">{msg.data.metadata.session}</span>}
+                        </p>
+                        <div className={`text-[15px] leading-relaxed break-words min-w-0 ${msg.role === "user"
+                            ? "max-w-[85%] bg-ink-3 rounded-[var(--radius-card)] px-4 py-3"
+                            : "w-full"
+                            }`}>
+                            {/* Text */}
+                            <div className="whitespace-pre-wrap">
+                                {msg.content.split(/\*\*(.+?)\*\*/g).map((part, i) =>
+                                    i % 2 ? <strong key={i} className="text-white">{part}</strong> : part)}
                             </div>
-                        )}
 
-                        {/* Content */}
-                        <div className={`flex flex-col gap-1 ${msg.role === "user" ? "items-end max-w-[70%]" : "items-start max-w-[85%]"} min-w-0`}>
-                            {/* Session Badge */}
-                            {msg.role === "assistant" && msg.data?.metadata && (
-                                <div className="text-[10px] text-f1-muted font-mono uppercase tracking-wider flex items-center gap-2 mb-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse" />
-                                    <span>{msg.data.metadata.session}</span>
-                                </div>
-                            )}
-
-                            <div className={`p-4 rounded-2xl text-sm leading-relaxed w-full ${msg.role === "user"
-                                ? "bg-gradient-to-br from-white/15 to-white/5 text-white border border-white/20 font-medium"
-                                : "bg-white/[0.03] border border-white/10 text-white/90"
-                                }`}>
-                                {/* Text */}
-                                <div className="whitespace-pre-wrap" dangerouslySetInnerHTML={{
-                                    __html: msg.content
-                                        .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white">$1</strong>')
-                                        .replace(/\n/g, '<br/>')
-                                }} />
-
-                                {/* Dynamic JSON Renderers */}
-                                {msg.data?.visualizations && msg.data.visualizations.length > 0 && renderVisualizations(msg.data.visualizations)}
-                                {msg.data?.tables && msg.data.tables.length > 0 && renderTables(msg.data.tables)}
-                                {msg.data?.metadata?.entities && msg.data.metadata.entities.length > 0 && renderEntities(msg.data.metadata.entities)}
-                            </div>
+                            {/* Dynamic JSON Renderers */}
+                            {msg.data?.visualizations && msg.data.visualizations.length > 0 && renderVisualizations(msg.data.visualizations)}
+                            {msg.data?.tables && msg.data.tables.length > 0 && renderTables(msg.data.tables)}
+                            {msg.data?.metadata?.entities && msg.data.metadata.entities.length > 0 && renderEntities(msg.data.metadata.entities)}
                         </div>
-
-                        {/* Avatar (user only, right side) */}
-                        {msg.role === "user" && (
-                            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border bg-white/10 border-white/20 text-white self-start mt-1">
-                                <User className="w-5 h-5" />
-                            </div>
-                        )}
                     </div>
                 ))}
 
                 {/* Loading */}
                 {isLoading && (
-                    <div className="flex gap-4">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border bg-teal-500/20 border-teal-500/50 text-teal-400">
-                            <Bot className="w-5 h-5 animate-pulse" />
-                        </div>
-                        <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center gap-3">
-                            <div className="flex gap-1">
-                                <div className="w-2 h-2 bg-teal-500 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                                <div className="w-2 h-2 bg-teal-500 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                                <div className="w-2 h-2 bg-teal-500 rounded-full animate-bounce"></div>
-                            </div>
-                            <span className="text-xs text-f1-muted uppercase tracking-wider">Parsing Telemetry Streams...</span>
-                        </div>
+                    <div>
+                        <p className="text-[14px] text-fg-muted mb-3">ParcFermé AI is working on an answer…</p>
+                        <Placeholder lines={3} />
                     </div>
                 )}
-                <div ref={messagesEndRef} />
             </div>
 
-            {/* Input — Normal flow, scrolls with page */}
-            <form onSubmit={handleSubmit} className="sticky bottom-4 z-30">
-                <div className="glass-card rounded-2xl p-2 flex items-center border border-white/20 hover:border-white/40 transition-colors bg-f1-dark/95 backdrop-blur-xl shadow-2xl shadow-black/50">
-                    <ChevronRight className="w-5 h-5 text-teal-500 ml-3 shrink-0" />
+            {/* Suggestions */}
+            {messages.length <= 1 && (
+                <div role="group" aria-label="Suggested questions" className="grid grid-cols-2 gap-2 mt-6">
+                    {SUGGESTIONS.map((s) => (
+                        <button key={s} type="button" onClick={() => sendMessage(s)}
+                            className="chip min-h-11 px-3 py-2 text-left text-[14px] leading-snug">
+                            {s}
+                        </button>
+                    ))}
+                </div>
+            )}
+            <div ref={messagesEndRef} className="scroll-mb-40" />
+
+            {/* Composer: stays at the bottom of the scrolling page area */}
+            <form onSubmit={handleSubmit} className="sticky -bottom-4 lg:-bottom-8 z-30 mt-auto bg-ink-1 pt-4 pb-4">
+                <div className="flex gap-2 border-t border-line-strong pt-4">
+                    <label htmlFor="parcferme-input" className="sr-only">Your question</label>
                     <input
+                        id="parcferme-input"
                         type="text"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
-                        placeholder="Ask ParcFermé about F1 data, driver stats, model architecture, regulations..."
-                        className="flex-1 bg-transparent border-none text-white focus:ring-0 placeholder-white/30 text-sm px-3 py-3 outline-none"
+                        placeholder="Ask a question"
+                        autoComplete="off"
+                        className="flex-1 min-w-0 min-h-12 bg-ink-2 border border-line-strong rounded-[var(--radius-chip)] px-3 text-[16px] text-fg placeholder:text-fg-subtle"
                     />
                     <button
                         type="submit"
+                        aria-label="Send question"
                         disabled={isLoading || !input.trim()}
-                        className="bg-teal-500 text-black p-2.5 rounded-xl hover:bg-teal-400 transition-colors disabled:opacity-30 disabled:cursor-not-allowed shrink-0 font-bold"
+                        className="min-h-12 min-w-12 px-4 flex items-center justify-center gap-2 bg-accent hover:bg-accent-hot text-white text-[15px] font-semibold rounded-[var(--radius-chip)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                     >
-                        <Send className="w-4 h-4" />
+                        <Send className="w-4 h-4" aria-hidden />
+                        <span className="hidden sm:inline">Send</span>
                     </button>
                 </div>
             </form>

@@ -130,6 +130,7 @@ uv run pytest tests/ -v
 - Ingest, `automated_pipeline.py` and `check_baseline.py` switch to the new season together. The previous season is still refreshed for one more season, so its final round is not lost.
 - The model retrains every run on all completed seasons (from `train_start_year`), so the finished season is in the training data from the first run after rollover.
 - `rolling_backtest_<year>.json` for the new year is created on the first run; before round 1 it holds only the forecast.
+- `season_outlook.json` (rest of the season and the next two) is rebuilt after every race. ParcFermé answers from it. Set `FORECAST_URL` on the API server to the published copy (`<site>/data/season_outlook.json`), or the server keeps the one it was deployed with.
 - Round 1 is forecast pre-qualifying from last season's form plus the new entry list (`/<year>/constructors/<id>/drivers.json`). If that list is missing or has fewer than 10 drivers, it falls back to the last race's grid. Rookies and new constructors get the field's median form; movers keep their own history on the new team's car.
 
 **Check in the first week of the new season.**

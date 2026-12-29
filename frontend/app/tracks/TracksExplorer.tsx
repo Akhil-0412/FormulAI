@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, CalendarDays, Check, MapPin, Star } from "lucide-react";
+import { X } from "lucide-react";
 import RaceMap, { RaceMapLocation } from "../components/ui/RaceMap";
+import { Badge } from "../components/ui/Primitives";
 import type { ScheduleEntry } from "../lib/circuits";
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -144,8 +145,7 @@ export default function TracksExplorer({
                             transition={{ duration: 0.26, ease: [0.22, 0.61, 0.36, 1] }}
                             style={{ width: splitLayout ? PANEL_WIDTH : "100%" }}
                             className="absolute inset-y-0 left-0 z-30 flex flex-col
-                                       border-r border-line-strong
-                                       bg-ink-2/95 backdrop-blur-xl"
+                                       border-r border-line-strong bg-ink-2"
                         >
                             <CircuitPanel
                                 track={selected}
@@ -157,38 +157,50 @@ export default function TracksExplorer({
                 </AnimatePresence>
             </div>
 
+            {/* The map markers are pointer-only; these open the same panel. */}
+            <ul className="-mt-3 flex gap-1 overflow-x-auto p-1" aria-label="Rounds on the map">
+                {[...onCalendar]
+                    .sort((a, b) => a.round!.round - b.round!.round)
+                    .map((t) => (
+                        <li key={t.slug} className="shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedSlug(t.slug)}
+                                aria-expanded={selectedSlug === t.slug}
+                                className="chip min-h-11 px-3 text-[14px] whitespace-nowrap aria-expanded:!text-fg aria-expanded:!bg-ink-4"
+                            >
+                                <span className="num text-fg-subtle mr-2">R{t.round!.round}</span>
+                                {t.locality}
+                            </button>
+                        </li>
+                    ))}
+            </ul>
+
             {/* Circuits with artwork that aren't raced this year have nowhere
                 to sit on a season map — kept here so the page still accounts
                 for them rather than silently dropping them. */}
             {offCalendar.length > 0 && (
-                <div>
-                    <p className="label-xs mb-3">
-                        Not on the {season} calendar
-                    </p>
-                    <div className="flex flex-wrap gap-3">
+                <div className="border-t border-line pt-5">
+                    <h3 className="h-card text-fg mb-4">Not on the {season} calendar</h3>
+                    <ul className="flex flex-wrap gap-x-10 gap-y-4">
                         {offCalendar.map((track) => (
-                            <div
-                                key={track.slug}
-                                className="card flex items-center gap-3 px-4 py-3"
-                            >
+                            <li key={track.slug} className="flex items-center gap-3">
                                 {track.img && (
                                     <img
                                         src={track.img}
                                         alt=""
                                         aria-hidden
                                         loading="lazy"
-                                        className="h-10 w-16 object-contain opacity-50"
+                                        className="h-10 w-16 object-contain opacity-60"
                                     />
                                 )}
                                 <div className="min-w-0">
-                                    <p className="h-card text-fg">{track.locality}</p>
-                                    <p className="text-[11px] text-fg-subtle truncate">
-                                        {track.name}
-                                    </p>
+                                    <p className="text-[14px] font-semibold text-fg">{track.locality}</p>
+                                    <p className="text-[12px] text-fg-muted">{track.name}</p>
                                 </div>
-                            </div>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 </div>
             )}
         </div>
@@ -215,93 +227,61 @@ function CircuitPanel({
             <div className="shrink-0 px-5 pt-5 pb-4 border-b border-line">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <p className="label-xs">
+                        <p className="text-[14px] text-fg-muted">
                             {round ? `Round ${round.round}` : `Not raced in ${season}`}
                         </p>
-                        <h3 className="h-section text-fg mt-1 truncate">
-                            {track.locality}
-                        </h3>
-                        <p className="text-[13px] text-fg-muted truncate">
-                            {track.name}
-                        </p>
+                        <h3 className="h-section text-fg mt-1">{track.locality}</h3>
+                        <p className="text-[14px] text-fg-muted mt-1">{track.name}</p>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
-                        aria-label="Back to the map"
-                        className="shrink-0 grid place-items-center w-8 h-8
+                        aria-label="Close circuit details"
+                        className="shrink-0 grid place-items-center w-11 h-11
                                    rounded-[var(--radius-chip)] border border-line
                                    text-fg-muted hover:text-fg hover:bg-ink-4
                                    transition-colors"
                     >
-                        <ArrowLeft className="w-4 h-4" />
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 mt-3">
-                    {track.onCalendar && (
-                        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full
-                                         border border-warn/30 bg-warn/10 text-warn
-                                         text-[10px] font-black uppercase tracking-[0.14em]">
-                            <Star className="w-3 h-3 fill-current" />
-                            {season} calendar
-                        </span>
-                    )}
-                    {track.completed && (
-                        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full
-                                         border border-good/30 bg-good/10 text-good
-                                         text-[10px] font-black uppercase tracking-[0.14em]">
-                            <Check className="w-3 h-3" />
-                            Raced
-                        </span>
-                    )}
+                    {track.onCalendar && <Badge>{season} calendar</Badge>}
+                    {track.completed && <Badge tone="good">Raced</Badge>}
                 </div>
             </div>
 
             {/* Scrollable: the layout art is the thing worth looking at, so
                 it gets the room and the panel scrolls rather than shrinking
                 it to fit. */}
-            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 flex flex-col gap-5">
                 {track.img ? (
-                    <div className="rounded-[var(--radius-chip)] border border-line
-                                    bg-ink-1 px-4 py-4">
-                        <p className="label-xs mb-3">Circuit layout</p>
-                        <img
-                            src={track.img}
-                            alt={`${track.name} layout`}
-                            className="w-full max-h-[300px] object-contain
-                                       drop-shadow-[0_0_30px_rgba(232,0,32,0.2)]"
-                        />
-                    </div>
+                    <img
+                        src={track.img}
+                        alt={`${track.name} layout`}
+                        className="w-full max-h-[300px] object-contain"
+                    />
                 ) : (
-                    <p className="text-[13px] text-fg-subtle">
+                    <p className="text-[14px] text-fg-subtle">
                         No layout artwork available for this circuit yet.
                     </p>
                 )}
 
-                <div className="rounded-[var(--radius-chip)] border border-line bg-ink-1 p-4
-                                flex flex-col gap-3">
+                <dl className="border-t border-line pt-4 flex flex-col gap-4">
                     {round && (
-                        <div className="flex items-center gap-2.5">
-                            <CalendarDays className="w-4 h-4 text-accent shrink-0" />
-                            <div className="min-w-0">
-                                <p className="label-xs">Race day</p>
-                                <p className="text-[13px] font-semibold text-fg">
-                                    {longDate(round.date)}
-                                </p>
-                            </div>
+                        <div>
+                            <dt className="text-[12px] text-fg-muted">Race day</dt>
+                            <dd className="text-[15px] font-semibold text-fg num">{longDate(round.date)}</dd>
                         </div>
                     )}
-                    <div className="flex items-center gap-2.5">
-                        <MapPin className="w-4 h-4 text-accent shrink-0" />
-                        <div className="min-w-0">
-                            <p className="label-xs">Coordinates</p>
-                            <p className="text-[13px] font-mono font-semibold text-fg num">
-                                {track.lat.toFixed(3)}, {track.long.toFixed(3)}
-                            </p>
-                        </div>
+                    <div>
+                        <dt className="text-[12px] text-fg-muted">Coordinates</dt>
+                        <dd className="text-[15px] font-semibold text-fg num">
+                            {track.lat.toFixed(3)}, {track.long.toFixed(3)}
+                        </dd>
                     </div>
-                </div>
+                </dl>
             </div>
         </>
     );

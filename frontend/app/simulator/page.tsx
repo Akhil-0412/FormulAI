@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { API_URL, useLatest } from "../lib/useLatest";
 import { driverCode, prettyName } from "../constants/drivers";
-import { EmptyState, Placeholder } from "../components/ui/Primitives";
+import PageHeader from "../components/PageHeader";
+import { EmptyState, Placeholder, SectionHeading } from "../components/ui/Primitives";
 
 type MC = {
     results: { driver_id: string; podium_probability: number; p1_probability: number; p2_probability: number; p3_probability: number }[];
@@ -39,15 +40,42 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
     }
 }
 
-function ApiNote({ msg }: { msg: string }) {
+const field = "min-h-11 w-full bg-ink-3 border border-line-strong rounded-[var(--radius-chip)] px-3 text-[16px] text-fg";
+const split = "grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-10 items-start";
+
+function ApiNote({ msg, onRetry }: { msg: string; onRetry?: () => void }) {
     return (
-        <div className="card p-5" role="alert">
-            <p className="text-[14px] font-medium mb-1">Live model unavailable</p>
-            <p className="text-[13px] text-fg-muted max-w-[60ch]">
+        <div className="border-y border-line-strong py-6" role="alert">
+            <p className="h-card mb-2">Live model unavailable</p>
+            <p className="text-[14px] leading-relaxed text-fg-muted max-w-[60ch]">
                 {msg}. The free-tier backend sleeps when idle and can take about a minute to wake;
                 try again shortly.
             </p>
+            {onRetry && (
+                <button type="button" onClick={onRetry} className="chip mt-4 min-h-11 px-5 text-[14px] font-semibold text-fg">
+                    Try again
+                </button>
+            )}
         </div>
+    );
+}
+
+function Waiting({ text }: { text: string }) {
+    return (
+        <div className="border-y border-line py-6" role="status">
+            <p className="text-[14px] text-fg-muted mb-4">{text} If the server was asleep this can take about a minute.</p>
+            <Placeholder lines={5} />
+        </div>
+    );
+}
+
+/** Driver code on a phone so the table fits; full name from sm up. */
+function Name({ id }: { id: string }) {
+    return (
+        <>
+            <abbr className="sm:hidden no-underline" title={prettyName(id)}>{driverCode(id)}</abbr>
+            <span className="hidden sm:inline">{prettyName(id)}</span>
+        </>
     );
 }
 
@@ -68,51 +96,52 @@ function MonteCarlo({ season, round }: { season: number; round: number }) {
     }, [season, round, n, tick]);
 
     return (
-        <section aria-labelledby="mc" className="mb-10">
-            <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
-                <h2 id="mc" className="h-section">Monte Carlo, round {round}</h2>
-                <label className="text-[13px] text-fg-muted flex items-center gap-2">
-                    Simulated races
-                    <select value={n} onChange={(e) => setN(Number(e.target.value))}
-                        className="bg-ink-3 border border-line-strong rounded-[var(--radius-chip)] px-2.5 py-1.5 text-fg">
+        <section aria-labelledby="mc" className="rise mb-14">
+            <SectionHeading id="mc" title={`Monte Carlo, round ${round}`} />
+            <div className={split}>
+                <label className="flex flex-col gap-2 text-[14px] text-fg-muted">
+                    Number of simulated races
+                    <select value={n} onChange={(e) => setN(Number(e.target.value))} className={field}>
                         {[1000, 10000, 50000].map((v) => <option key={v} value={v}>{v.toLocaleString("en-GB")}</option>)}
                     </select>
                 </label>
+                <div className="min-w-0">
+                    {state.busy && <Waiting text="Running the simulation." />}
+                    {state.err && <ApiNote msg={state.err} onRetry={() => setTick((t) => t + 1)} />}
+                    {state.data && (
+                        <>
+                            <div className="mb-6" role="status">
+                                <p className="font-display text-[72px] sm:text-[96px] font-extrabold leading-none num">
+                                    {pct(state.data.most_likely_combo_probability)}
+                                </p>
+                                <p className="mt-2 text-[14px] text-fg-muted">
+                                    of {state.data.n_simulations.toLocaleString("en-GB")} simulated races ended with the most likely podium
+                                </p>
+                                <p className="mt-2 text-[18px] font-semibold text-purple">
+                                    {state.data.most_likely_combo.map(prettyName).join(", ")}
+                                </p>
+                            </div>
+                            <table className="timing w-full text-[14px]">
+                                <caption className="sr-only">Chance of each finishing position, first ten drivers</caption>
+                                <thead>
+                                    <tr><th>Driver</th><th className="!text-right">P1</th><th className="!text-right">P2</th><th className="!text-right">P3</th><th className="!text-right">Podium</th></tr>
+                                </thead>
+                                <tbody>
+                                    {state.data.results.slice(0, 10).map((r) => (
+                                        <tr key={r.driver_id}>
+                                            <td className="font-medium"><Name id={r.driver_id} /></td>
+                                            <td className="text-right">{pct(r.p1_probability)}</td>
+                                            <td className="text-right">{pct(r.p2_probability)}</td>
+                                            <td className="text-right">{pct(r.p3_probability)}</td>
+                                            <td className="text-right font-semibold">{pct(r.podium_probability)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </>
+                    )}
+                </div>
             </div>
-            {state.busy && <div className="card p-6"><Placeholder lines={6} /></div>}
-            {state.err && (
-                <>
-                    <ApiNote msg={state.err} />
-                    <button onClick={() => setTick((t) => t + 1)} className="chip mt-3 px-4 py-2 text-[14px] font-medium">Try again</button>
-                </>
-            )}
-            {state.data && (
-                <>
-                    <p className="text-[15px] mb-3 max-w-[60ch]">
-                        Most likely podium:{" "}
-                        <strong className="font-semibold">{state.data.most_likely_combo.map(prettyName).join(", ")}</strong>
-                        {" "}in {pct(state.data.most_likely_combo_probability)} of {state.data.n_simulations.toLocaleString("en-GB")} simulated races.
-                    </p>
-                    <div className="card overflow-x-auto">
-                        <table className="timing w-full text-[14px] min-w-[520px]">
-                            <thead>
-                                <tr><th>Driver</th><th className="text-right">P1</th><th className="text-right">P2</th><th className="text-right">P3</th><th className="text-right">Podium</th></tr>
-                            </thead>
-                            <tbody>
-                                {state.data.results.slice(0, 10).map((r) => (
-                                    <tr key={r.driver_id}>
-                                        <td className="font-medium">{prettyName(r.driver_id)}</td>
-                                        <td className="text-right num">{pct(r.p1_probability)}</td>
-                                        <td className="text-right num">{pct(r.p2_probability)}</td>
-                                        <td className="text-right num">{pct(r.p3_probability)}</td>
-                                        <td className="text-right num font-semibold">{pct(r.podium_probability)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </>
-            )}
         </section>
     );
 }
@@ -139,47 +168,57 @@ function WhatIf({ season, round }: { season: number; round: number }) {
     const moved = state.data?.drivers.slice().sort((x, y) => Math.abs(y.delta_prob) - Math.abs(x.delta_prob)).slice(0, 8);
 
     return (
-        <section aria-labelledby="wi">
-            <h2 id="wi" className="h-section mb-1">What if</h2>
-            <p className="text-[14px] text-fg-muted max-w-[60ch] mb-4">
+        <section aria-labelledby="wi" className="rise">
+            <SectionHeading id="wi" title="What if" />
+            <p className="text-[14px] leading-relaxed text-fg-muted max-w-[60ch] mb-6">
                 Change the race conditions and see who gains or loses podium chance. This needs live
                 timing data for the chosen round, so it only works once a race session exists.
             </p>
-            <div className="card p-5 grid sm:grid-cols-[1fr_1fr_auto] gap-5 items-end mb-4">
-                <label className="text-[13px] text-fg-muted flex flex-col gap-2">
-                    Safety car odds: <span className="num text-fg text-[15px]">{sc.toFixed(1)}x normal</span>
-                    <input type="range" min={0} max={3} step={0.1} value={sc} onChange={(e) => setSc(Number(e.target.value))} className="accent-[var(--color-accent)]" />
-                </label>
-                <label className="text-[13px] text-fg-muted flex flex-col gap-2">
-                    Rain starts on lap (optional)
-                    <input type="number" min={1} max={80} value={rain} onChange={(e) => setRain(e.target.value)} placeholder="Dry race"
-                        className="bg-ink-3 border border-line-strong rounded-[var(--radius-chip)] px-3 py-2 text-[15px] text-fg" />
-                </label>
-                <button onClick={run} disabled={state.busy}
-                    className="bg-accent hover:bg-accent-hot disabled:opacity-50 text-white font-semibold px-5 py-2.5 rounded-[var(--radius-chip)]">
-                    {state.busy ? "Running" : "Run scenario"}
-                </button>
-            </div>
-            {state.err && <ApiNote msg={state.err} />}
-            {moved && (
-                <div className="card overflow-x-auto">
-                    <table className="timing w-full text-[14px] min-w-[440px]">
-                        <thead><tr><th>Driver</th><th className="text-right">Baseline</th><th className="text-right">Scenario</th><th className="text-right">Change</th></tr></thead>
-                        <tbody>
-                            {moved.map((d) => (
-                                <tr key={d.driver_id}>
-                                    <td className="font-medium">{prettyName(d.driver_id)} <span className="text-fg-subtle">{driverCode(d.driver_id)}</span></td>
-                                    <td className="text-right num">{pct(d.baseline_prob)}</td>
-                                    <td className="text-right num">{pct(d.simulated_prob)}</td>
-                                    <td className={`text-right num font-semibold ${d.delta_prob >= 0 ? "text-good" : "text-accent-hot"}`}>
-                                        {d.delta_prob >= 0 ? "+" : ""}{(d.delta_prob * 100).toFixed(1)} pts
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+            <div className={split}>
+                <div className="flex flex-col gap-5">
+                    <label className="flex flex-col gap-1 text-[14px] text-fg-muted">
+                        Safety car odds
+                        <span className="num font-display text-[44px] font-extrabold leading-none text-fg">{sc.toFixed(1)}x normal</span>
+                        <input type="range" min={0} max={3} step={0.1} value={sc} onChange={(e) => setSc(Number(e.target.value))}
+                            aria-valuetext={`${sc.toFixed(1)} times normal`} className="h-11 w-full accent-[var(--color-accent)]" />
+                    </label>
+                    <label className="flex flex-col gap-2 text-[14px] text-fg-muted">
+                        Rain starts on lap (optional)
+                        <input type="number" min={1} max={80} value={rain} onChange={(e) => setRain(e.target.value)} placeholder="Dry race" className={field} />
+                    </label>
+                    <button type="button" onClick={run} disabled={state.busy}
+                        className="min-h-11 bg-accent hover:bg-accent-hot disabled:opacity-50 text-white text-[15px] font-semibold px-5 rounded-[var(--radius-chip)] transition-colors">
+                        {state.busy ? "Running" : "Run scenario"}
+                    </button>
                 </div>
-            )}
+                <div className="min-w-0">
+                    {!state.busy && !state.err && !moved && (
+                        <p className="border-y border-line py-6 text-[14px] text-fg-muted">
+                            Set the conditions, then run the scenario. The drivers whose chance changes most will appear here.
+                        </p>
+                    )}
+                    {state.busy && <Waiting text="Running your scenario." />}
+                    {state.err && <ApiNote msg={state.err} />}
+                    {moved && (
+                        <table className="timing w-full text-[14px]">
+                            <caption className="sr-only">Podium chance before and after the scenario</caption>
+                            <thead><tr><th>Driver</th><th className="!text-right">Baseline</th><th className="!text-right">Scenario</th><th className="!text-right">Change</th></tr></thead>
+                            <tbody>
+                                {moved.map((d) => (
+                                    <tr key={d.driver_id}>
+                                        <td className="font-medium"><Name id={d.driver_id} /> <span className="hidden sm:inline text-fg-subtle">{driverCode(d.driver_id)}</span></td>
+                                        <td className="text-right">{pct(d.baseline_prob)}</td>
+                                        <td className="text-right">{pct(d.simulated_prob)}</td>
+                                        <td className={`text-right font-semibold ${d.delta_prob >= 0 ? "text-good" : "text-accent-hot"}`}>
+                                            {d.delta_prob >= 0 ? "+" : ""}{(d.delta_prob * 100).toFixed(1)} pts
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            </div>
         </section>
     );
 }
@@ -187,12 +226,10 @@ function WhatIf({ season, round }: { season: number; round: number }) {
 export default function SimulatorPage() {
     const { data, error } = useLatest();
     return (
-        <div className="max-w-[1400px] mx-auto [&>section]:max-w-[1000px]">
-            <h1 className="h-display mb-2">Run the race again</h1>
-            <p className="text-[15px] text-fg-muted max-w-[60ch] mb-8">
-                Re-run the next race thousands of times and count how often each driver lands P1, P2 and P3.
-            </p>
-            {error && <div className="card p-6"><EmptyState message="The next round is unknown because the forecast file did not load." /></div>}
+        <div className="max-w-[1100px] mx-auto">
+            <PageHeader title="Run the race again" lead="Re-run the latest forecast race thousands of times and count how often each driver lands P1, P2 and P3." />
+            {error && <EmptyState message="The latest forecast file did not load, so there is no race to re-run." />}
+            {!data && !error && <Placeholder lines={5} />}
             {data && (
                 <>
                     <MonteCarlo season={data.season} round={data.race.round} />

@@ -68,6 +68,23 @@ class TestIntentDetection:
     def test_standings(self):
         assert detect_intent("Who is the current champion?") == "standings"
 
+    @pytest.mark.parametrize("question", [
+        "Who will win the title in 2099?",
+        "What are Norris's chances next season?",
+        "What if Hamilton moved to Mercedes?",
+        "Compare Norris vs Piastri odds for the next race",
+    ])
+    def test_forecast(self, question):
+        assert detect_intent(question) == "forecast"
+
+    def test_future_is_incidental(self):
+        assert detect_intent("Where is the next race?") == "event_location"
+        assert detect_intent("Will the engine rules change in 2099?") == "regulations"
+
+    def test_full_name_reaches_the_forecast(self):
+        analysis = analyze_query("Will Max Verstappen win in 2099?")
+        assert analysis["confidence"] >= HIGH_CONFIDENCE
+
     def test_general_fallback(self):
         assert detect_intent("Hello, how are you?") == "general"
 
@@ -247,13 +264,10 @@ class TestClarificationQuality:
         assert msg != "Can you clarify?"
         assert "clarify" not in msg.lower() or "rephrase" not in msg.lower()
 
-    def test_telemetry_clarification_lists_requirements(self):
+    def test_telemetry_clarification_says_there_is_no_telemetry(self):
+        """There is no telemetry source, so asking for a track and session would lead nowhere."""
         analysis = analyze_query("Compare telemetry Hamilton vs Norris")
-        msg = analysis["clarification_message"]
-        assert msg is not None
-        # Should mention GP/circuit AND session
-        assert "Grand Prix" in msg or "circuit" in msg
-        assert "session" in msg.lower() or "Session" in msg
+        assert "don't have telemetry" in analysis["clarification_message"]
 
     def test_missing_driver2_clarification(self):
         analysis = analyze_query("Compare Hamilton")

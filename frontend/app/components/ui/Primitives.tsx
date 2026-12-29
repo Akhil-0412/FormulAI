@@ -11,15 +11,17 @@ export function SectionHeading({
     title,
     meta,
     right,
+    id,
 }: {
     title: string;
+    id?: string;
     meta?: string;
     right?: ReactNode;
 }) {
     return (
         <div className="flex items-end justify-between gap-4 mb-4">
             <div className="flex items-baseline gap-3 min-w-0">
-                <h2 className="h-section text-fg truncate">{title}</h2>
+                <h2 id={id} className="h-section text-fg">{title}</h2>
                 {meta && (
                     <span className="label-xs shrink-0 hidden sm:block">{meta}</span>
                 )}
@@ -110,49 +112,6 @@ export function Badge({
             {tone === "live" && <span className="live-dot" />}
             {children}
         </span>
-    );
-}
-
-/* ── Stat tile ────────────────────────────────────────────── */
-
-export function StatTile({
-    label,
-    value,
-    sub,
-    accent = false,
-}: {
-    label: string;
-    value: string;
-    sub?: string;
-    accent?: boolean;
-}) {
-    return (
-        <div
-            className={`rounded-[var(--radius-card)] p-5 border ${accent
-                ? "bg-accent border-accent-hot"
-                : "card"
-                }`}
-        >
-            <p
-                className={`label-xs mb-2 ${accent ? "text-white/70" : ""}`}
-                style={accent ? { color: "rgba(255,255,255,0.72)" } : undefined}
-            >
-                {label}
-            </p>
-            <p
-                className={`font-display text-[44px] font-bold leading-none ${accent ? "text-white" : "text-fg"
-                    }`}
-            >
-                {value}
-            </p>
-            {sub && (
-                <p
-                    className={`text-[12px] mt-2 ${accent ? "text-white/70" : "text-fg-muted"}`}
-                >
-                    {sub}
-                </p>
-            )}
-        </div>
     );
 }
 

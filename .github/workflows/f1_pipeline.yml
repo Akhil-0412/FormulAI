@@ -71,6 +71,8 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add frontend/public/data/latest_prediction.json \
+                  data/season_outlook.json \
+                  frontend/public/data/season_outlook.json \
                   data/rolling_backtest_*.json \
                   frontend/public/data/rolling_backtest_*.json
           if git diff --cached --quiet; then

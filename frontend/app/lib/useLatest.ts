@@ -51,5 +51,8 @@ export const useLatest = () => useStatic<Latest>("/data/latest_prediction.json")
 export const useBacktest = (year: number) =>
     useStatic<BacktestRound[]>(`/data/rolling_backtest_${year}.json`);
 
+/** Circuit outlines by slug (lib/circuits.ts), plus "sepang". Flat [x, y, …] in a 1000×1000 box. */
+export const useTrackShapes = () => useStatic<Record<string, number[]>>("/data/track-shapes.json");
+
 export const API_URL =
     process.env.NEXT_PUBLIC_API_URL || "https://akhil-008-formulai-backend-api.hf.space";

@@ -75,6 +75,7 @@ def _run_pipeline(tmp_path, monkeypatch, year, backtest):
 def test_pipeline_targets_the_derived_season_and_noops_when_no_race_is_left(tmp_path, monkeypatch):
     code, cmds = _run_pipeline(tmp_path, monkeypatch, 2026, [{"round": 1, "correct": 2}])
     assert code == 0 and cmds[0][cmds[0].index("--test-year") + 1] == "2026"
+    assert cmds[1][1].endswith("season_outlook.py")  # the coming seasons are still forecast
     assert not (tmp_path / "frontend").exists()  # nothing published
 
 
