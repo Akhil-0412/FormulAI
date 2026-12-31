@@ -773,7 +773,7 @@
     ],
     "correct": 3,
     "winner_correct": true,
-    "brier_score": 0.03147756972488286,
+    "brier_score": 0.031477569724882866,
     "ndcg_at_3": 0.9910438099037578,
     "kendall_tau": 0.5930735930735931,
     "top3_precision": 1.0,
